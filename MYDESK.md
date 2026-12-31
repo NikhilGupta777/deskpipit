@@ -1,0 +1,42 @@
+# MyDesk
+
+A remote desktop app that lets approved Android phones control a Windows computer.
+Based on [RustDesk](https://github.com/rustdesk/rustdesk) 1.5.5 and under the same licence, AGPL-3.0 (see `LICENCE`).
+
+## What must be true before a session starts
+
+1. The connection is encrypted and the computer's identity is verified. Upstream continues without this; MyDesk stops.
+2. The phone signs a fresh 32-character challenge with its own private key, and that key is on the computer's approved list.
+3. The permanent password is correct. It is not checked at all for a phone that fails step 2.
+4. The Google Authenticator code is correct. If it is not set up, every phone is refused.
+
+The code is in `src/device_lock.rs`. All sign-in paths pass `device_lock_gate` in `src/server/connection.rs`.
+
+## Other rules
+
+- A computer can only be controlled. A phone can only control, and the Android app has no accessibility service.
+- Approving a phone needs an administrator prompt on the computer, stays open 5 minutes and admits one phone.
+- Removing a phone ends its open session within about a second.
+- Terminal and camera are off until turned on. Tunnels, direct IP access and automatic updates are locked off.
+- Clipboard sharing is off on the phone until turned on.
+
+## What it cannot protect against
+
+- Someone with administrator rights on the computer already controls that computer and can change any program on it.
+- Someone holding an unlocked, approved phone still needs the password and the code. If both are saved on that phone, only the phone's lock protects them. Remove a lost phone from the list at once.
+- Updates are manual, so security fixes from RustDesk must be merged and built.
+
+## Build
+
+Actions > Build MyDesk installers > Run workflow. The files appear under Releases.
+Until an `ANDROID_SIGNING_KEY` secret exists the APK carries a temporary key, so each new version needs an uninstall first and the phone must be approved again.
+
+## Private server
+
+On an Ubuntu server with Docker: `docker compose -f server/compose.yml up -d`.
+Open TCP 21115-21117 and UDP 21116. Then set the repository variables `MYDESK_SERVER` (address) and
+`MYDESK_SERVER_KEY` (contents of `data/id_ed25519.pub`) and build again.
+
+## Commands on the computer (as administrator)
+
+`--pair-phone`, `--list-phones`, `--remove-phone CODE`, `--block-all-phones`

@@ -1,0 +1,14 @@
+# Private MyDesk server. "-k _" refuses every client that does not have this server's key.
+services:
+  hbbs:
+    image: rustdesk/rustdesk-server:latest
+    command: hbbs -k _
+    volumes: ["./data:/root"]
+    network_mode: host
+    restart: unless-stopped
+  hbbr:
+    image: rustdesk/rustdesk-server:latest
+    command: hbbr -k _
+    volumes: ["./data:/root"]
+    network_mode: host
+    restart: unless-stopped
