@@ -7,6 +7,7 @@ import '../mobile/pages/home_page.dart';
 import '../models/peer_model.dart';
 import '../models/platform_model.dart';
 import '../models/state_model.dart';
+import 'add_computer.dart';
 import 'computers_view.dart';
 import 'style.dart';
 
@@ -65,6 +66,11 @@ class _ComputersPageState extends State<ComputersPage> {
                 online: p.online)
         ],
         onAdd: _add,
+        onRefresh: () async {
+          bind.mainLoadRecentPeers();
+          _askOnline();
+          await Future.delayed(const Duration(milliseconds: 700));
+        },
         onAction: _act,
       );
 
@@ -85,15 +91,39 @@ class _ComputersPageState extends State<ComputersPage> {
         await bind.mainSetPeerAlias(id: e.id, alias: name);
         bind.mainLoadRecentPeers();
       case ComputerAction.remove:
+        if (await _sure(e) != true) return;
         await bind.mainRemovePeer(id: e.id);
         bind.mainLoadRecentPeers();
     }
   }
 
   Future<void> _add() async {
-    final id = await _ask('Add a computer', 'Computer ID', 'Connect', '');
-    if (id != null && id.isNotEmpty && mounted) connect(context, id);
+    final id = await askComputerId(context);
+    if (id != null && mounted) connect(context, id);
   }
+
+  Future<bool?> _sure(Computer e) => showDialog<bool>(
+        context: context,
+        builder: (context) {
+          final c = Dk.of(context);
+          return AlertDialog(
+            backgroundColor: c.card,
+            scrollable: true,
+            title:
+                Text('Remove ${e.name}?', style: c.text(20, FontWeight.w600)),
+            content: Text(
+                'It leaves this list and any saved password is deleted. The computer still approves this phone until you press Remove there.',
+                style: c.text(16, FontWeight.w400, c.muted)),
+            actions: [
+              DkButton('Keep',
+                  tone: DkTone.soft, onPressed: () => Navigator.pop(context)),
+              DkButton('Remove',
+                  tone: DkTone.bad,
+                  onPressed: () => Navigator.pop(context, true)),
+            ],
+          );
+        },
+      );
 
   Future<String?> _ask(String title, String label, String done, String value) {
     final text = TextEditingController(text: value);
@@ -105,12 +135,13 @@ class _ComputersPageState extends State<ComputersPage> {
         return AlertDialog(
           backgroundColor: c.card,
           title: Text(title, style: c.text(20, FontWeight.w600)),
+          scrollable: true,
           content: TextField(
             controller: text,
             autofocus: true,
             autocorrect: false,
             style: c.text(18),
-            decoration: InputDecoration(labelText: label),
+            decoration: dkField(c, label),
             onSubmitted: (_) => finish(),
           ),
           actions: [

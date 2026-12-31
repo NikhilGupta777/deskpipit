@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../mydesk/motion.dart';
 import 'package:flutter_hbb/mydesk/session_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -483,11 +484,13 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     });
   }
 
-  Widget _bottomWidget() => _showGestureHelp
-      ? getGestureHelp()
-      : (_showBar && gFFI.ffiModel.pi.displays.isNotEmpty
-          ? getBottomAppBar()
-          : Offstage());
+  Widget _bottomWidget() => DkSize(
+      alignment: Alignment.topCenter,
+      child: _showGestureHelp
+          ? getGestureHelp()
+          : (_showBar && gFFI.ffiModel.pi.displays.isNotEmpty
+              ? getBottomAppBar()
+              : const SizedBox(width: double.infinity)));
 
   @override
   Widget build(BuildContext context) {

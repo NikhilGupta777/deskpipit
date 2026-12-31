@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'motion.dart';
 import 'style.dart';
 
 /// Six boxes for a Google Authenticator code. Calls [onDone] at the sixth digit.
@@ -8,11 +9,13 @@ class CodeCells extends StatefulWidget {
       {Key? key,
       required this.controller,
       required this.onDone,
-      this.onChanged})
+      this.onChanged,
+      this.wrong = false})
       : super(key: key);
   final TextEditingController controller;
   final VoidCallback onDone;
   final VoidCallback? onChanged;
+  final bool wrong;
 
   @override
   State<CodeCells> createState() => _CodeCellsState();
@@ -60,7 +63,8 @@ class _CodeCellsState extends State<CodeCells> {
           for (var i = 0; i < 6; i++) ...[
             if (i > 0) const SizedBox(width: 6),
             Expanded(
-              child: Container(
+              child: AnimatedContainer(
+                duration: dkTime(context, 140),
                 height: 56,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
@@ -70,10 +74,17 @@ class _CodeCellsState extends State<CodeCells> {
                       width: i == text.length && _focus.hasFocus ? 2 : 1,
                       color: i == text.length && _focus.hasFocus
                           ? c.green
-                          : c.muted.withOpacity(0.45)),
+                          : widget.wrong && text.isEmpty
+                              ? c.badText
+                              : c.muted),
                 ),
-                child:
-                    Text(i < text.length ? text[i] : '', style: c.digits(26)),
+                child: AnimatedScale(
+                  scale: i < text.length ? 1 : 0.6,
+                  duration: dkTime(context, 140),
+                  curve: Curves.easeOutBack,
+                  child: Text(i < text.length ? text[i] : '',
+                      textScaler: TextScaler.noScaling, style: c.digits(26)),
+                ),
               ),
             ),
           ],

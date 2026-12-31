@@ -1,6 +1,6 @@
 # Building the Windows setup on Linux
 
-This is how `MyDesk-windows-setup.exe` was made (Ubuntu 24.04, Rust 1.75, mingw-w64 posix, libclang 15).
+This is how `MyDesk-windows-setup.exe` was made (Ubuntu 24.04, Rust 1.100.1, mingw-w64 posix, libclang 15).
 
 1. `rustup target add x86_64-pc-windows-gnu`; install `mingw-w64 libclang-15-dev libsodium-dev`.
 2. vcpkg, manifest `res/mingw/vcpkg.json`, triplet `x64-mingw-static`, overlay ports `res/vcpkg`; link the result as `installed/x64-windows-static`.

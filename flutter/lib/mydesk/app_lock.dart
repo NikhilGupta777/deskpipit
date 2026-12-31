@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'motion.dart';
 import 'style.dart';
 
 /// Covers the whole app until the phone's owner proves who they are.
@@ -27,6 +28,7 @@ class AppLock extends StatefulWidget {
 class _AppLockState extends State<AppLock> with WidgetsBindingObserver {
   bool _locked = true;
   bool _asking = false;
+  bool _refused = false;
   DateTime? _left;
 
   @override
@@ -73,7 +75,12 @@ class _AppLockState extends State<AppLock> with WidgetsBindingObserver {
     }
     _asking = false;
     _left = null;
-    if (mounted && ok) setState(() => _locked = false);
+    if (mounted) {
+      setState(() {
+        _locked = !ok;
+        _refused = !ok;
+      });
+    }
   }
 
   @override
@@ -87,35 +94,66 @@ class _AppLockState extends State<AppLock> with WidgetsBindingObserver {
             excluding: _locked,
             child: AbsorbPointer(absorbing: _locked, child: widget.child)),
       ),
-      if (_locked)
-        Positioned.fill(
-          child: Material(
-            color: c.ground,
-            child: SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Spacer(),
-                      Icon(Icons.fingerprint, size: 56, color: c.green),
-                      const SizedBox(height: 20),
-                      Text('MyDesk is locked',
-                          style: c.text(28, FontWeight.w600)),
-                      const SizedBox(height: 8),
-                      Text(
-                          'Use your fingerprint or screen lock to reach your computers.',
-                          style: c.text(16, FontWeight.w400, c.muted)),
-                      const Spacer(flex: 2),
-                      SizedBox(
-                          width: double.infinity,
-                          child: DkButton('Unlock',
-                              height: 54, onPressed: _unlock)),
-                    ]),
-              ),
-            ),
+      // Closing is instant, so nothing can be seen; only opening fades.
+      Positioned.fill(
+        child: IgnorePointer(
+          ignoring: !_locked,
+          child: AnimatedSwitcher(
+            duration: Duration.zero,
+            reverseDuration: dkTime(context, 220),
+            child: _locked ? _cover(c) : const SizedBox.expand(),
           ),
         ),
+      ),
     ]);
   }
+
+  Widget _cover(Dk c) => Material(
+        key: const ValueKey('locked'),
+        color: c.ground,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Center(
+                  child: SingleChildScrollView(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          DkAppear(
+                            child: Container(
+                              width: 84,
+                              height: 84,
+                              decoration: BoxDecoration(
+                                  color: Dk.banner,
+                                  borderRadius: BorderRadius.circular(24)),
+                              child: const Icon(Icons.fingerprint,
+                                  size: 48, color: Color(0xFF8FD9C1)),
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          Text('MyDesk is locked',
+                              style: c.text(28, FontWeight.w600)),
+                          const SizedBox(height: 8),
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                                _refused
+                                    ? 'Not unlocked. Try again with your fingerprint or screen lock.'
+                                    : 'Use your fingerprint or screen lock to reach your computers.',
+                                style: c.text(16, FontWeight.w400, c.muted)),
+                          ),
+                        ]),
+                  ),
+                ),
+              ),
+              SizedBox(
+                  width: double.infinity,
+                  child: DkButton('Unlock', height: 54, onPressed: _unlock)),
+            ]),
+          ),
+        ),
+      );
 }

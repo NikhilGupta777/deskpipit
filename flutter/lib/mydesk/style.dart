@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'motion.dart';
 
 /// Colours and parts shared by every MyDesk screen.
 class Dk {
@@ -61,6 +63,9 @@ class Dk {
   static Dk of(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark ? dark : light;
 
+  /// Error text straight on a card or the ground.
+  Color get badText => this == dark ? badInk : const Color(0xFFA62B10);
+
   static const sans = 'IBM Plex Sans';
   static const mono = 'IBM Plex Mono';
 
@@ -120,11 +125,16 @@ class DkButton extends StatelessWidget {
       DkTone.warn => (c.warnBg, c.warnInk),
       DkTone.bad => (c.badBg, c.badInk),
     };
-    return TextButton(
-      onPressed: onPressed,
+    final button = TextButton(
+      onPressed: onPressed == null
+          ? null
+          : () {
+              HapticFeedback.selectionClick();
+              onPressed!();
+            },
       style: TextButton.styleFrom(
         minimumSize: Size(64, height),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         backgroundColor: onPressed == null ? c.soft : bg,
         foregroundColor: ink,
         disabledForegroundColor: c.muted,
@@ -133,6 +143,7 @@ class DkButton extends StatelessWidget {
       ),
       child: Text(label, textAlign: TextAlign.center),
     );
+    return onPressed == null ? button : DkPress(child: button);
   }
 }
 
@@ -179,4 +190,50 @@ class DkRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Gives under the finger and springs back.
+class DkPress extends StatefulWidget {
+  const DkPress({Key? key, required this.child}) : super(key: key);
+  final Widget child;
+
+  @override
+  State<DkPress> createState() => _DkPressState();
+}
+
+class _DkPressState extends State<DkPress> {
+  bool _down = false;
+  void _set(bool v) => setState(() => _down = v);
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: (_) => _set(true),
+        onPointerUp: (_) => _set(false),
+        onPointerCancel: (_) => _set(false),
+        child: AnimatedScale(
+            scale: _down ? 0.97 : 1,
+            duration: dkTime(context, _down ? 60 : 160),
+            curve: Curves.easeOutCubic,
+            child: widget.child),
+      );
+}
+
+InputDecoration dkField(Dk c, String label, {String? error, Widget? suffix}) {
+  OutlineInputBorder line(Color color, double width) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: color, width: width));
+  return InputDecoration(
+    labelText: label,
+    labelStyle: c.text(16, FontWeight.w400, c.muted),
+    floatingLabelStyle: c.text(16, FontWeight.w500, error == null ? c.green : c.badText),
+    errorText: error,
+    errorMaxLines: 3,
+    errorStyle: c.text(14, FontWeight.w500, c.badText),
+    suffixIcon: suffix,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+    enabledBorder: line(c.muted, 1),
+    focusedBorder: line(c.green, 2),
+    errorBorder: line(c.badText, 1),
+    focusedErrorBorder: line(c.badText, 2),
+  );
 }

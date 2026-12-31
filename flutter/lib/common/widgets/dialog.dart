@@ -5,7 +5,7 @@ import 'dart:io' show InternetAddress;
 import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_hbb/mydesk/code_cells.dart';
+import 'package:flutter_hbb/mydesk/connect_card.dart';
 import 'package:flutter_hbb/common/shared_state.dart';
 import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
 import 'package:flutter_hbb/consts.dart';
@@ -941,10 +941,12 @@ void wrongPasswordDialog(SessionID sessionId,
 }
 
 void enterPasswordDialog(
-    SessionID sessionId, OverlayDialogManager dialogManager) async {
+    SessionID sessionId, OverlayDialogManager dialogManager,
+    {bool wrong = false}) async {
   await _connectDialog(
     sessionId,
     dialogManager,
+    wrong: wrong,
     passwordController: TextEditingController(),
   );
 }
@@ -982,6 +984,7 @@ _connectDialog(
   TextEditingController? passwordController,
   String? osAccountDescTip,
   bool waitForAccept = false,
+  bool wrong = false,
 }) async {
   final errUsername = ''.obs;
   var rememberPassword = false;
@@ -1126,6 +1129,23 @@ _connectDialog(
             },
           ),
         ],
+      );
+    }
+
+    if (isAndroid &&
+        passwordController != null &&
+        osUsernameController == null) {
+      return CustomAlertDialog(
+        content: PasswordCard(
+          controller: passwordController,
+          remember: rememberPassword,
+          onRemember: (v) => rememberPassword = v,
+          onSubmit: submit,
+          onCancel: cancel,
+          wrong: wrong,
+        ),
+        onSubmit: submit,
+        onCancel: cancel,
       );
     }
 
@@ -2372,7 +2392,8 @@ void change2fa({Function()? callback}) async {
 }
 
 void enter2FaDialog(
-    SessionID sessionId, OverlayDialogManager dialogManager) async {
+    SessionID sessionId, OverlayDialogManager dialogManager,
+    {bool wrong = false}) async {
   final controller = TextEditingController();
   final RxBool submitReady = false.obs;
   final RxBool trustThisDevice = false.obs;
@@ -2389,6 +2410,17 @@ void enter2FaDialog(
       close();
       dialogManager.showLoading(translate('Logging in...'),
           onCancel: closeConnection);
+    }
+
+    if (isAndroid) {
+      return CustomAlertDialog(
+        content: CodeCard(
+            controller: controller,
+            onDone: submit,
+            onCancel: cancel,
+            wrong: wrong),
+        onCancel: cancel,
+      );
     }
 
     late Dialog2FaField codeField;
@@ -2415,14 +2447,7 @@ void enter2FaDialog(
         title: Text(translate('enter-2fa-title')),
         content: Column(
           children: [
-            if (isMobile)
-              CodeCells(
-                controller: controller,
-                onChanged: () => submitReady.value = codeField.isReady,
-                onDone: submit,
-              )
-            else
-              codeField,
+            codeField,
             if (bind.sessionGetEnableTrustedDevices(sessionId: sessionId))
               trustField,
           ],

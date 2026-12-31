@@ -196,8 +196,8 @@ fn path() -> ResultType<PathBuf> {
     #[cfg(windows)]
     {
         // A copy run from Downloads has a folder that any program can write, so only the
-        // installed one keeps a list.
-        if !crate::platform::is_installed() {
+        // installed one keeps a list, even while another copy is installed.
+        if !crate::platform::windows::is_cur_exe_the_installed() {
             bail!("Install {APP_NAME} first");
         }
         let exe = std::env::current_exe()?;

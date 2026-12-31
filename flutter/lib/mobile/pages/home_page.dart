@@ -8,7 +8,9 @@ import '../../common/widgets/chat_page.dart';
 import '../../models/platform_model.dart';
 import '../../models/state_model.dart';
 import '../../mydesk/computers_page.dart';
+import '../../mydesk/motion.dart';
 import '../../mydesk/security_page.dart';
+import '../../mydesk/style.dart';
 import 'connection_page.dart';
 
 abstract class PageShape extends Widget {
@@ -87,7 +89,9 @@ class HomePageState extends State<HomePage> {
                   title: appTitle(),
                   actions: _pages.elementAt(_selectedIndex).appBarActions,
                 ),
-          bottomNavigationBar: BottomNavigationBar(
+          bottomNavigationBar: _pages.first is ComputersPage
+              ? _myDeskBar(context)
+              : BottomNavigationBar(
             key: navigationBarKey,
             items: _pages
                 .map((page) =>
@@ -110,8 +114,44 @@ class HomePageState extends State<HomePage> {
               }
             }),
           ),
-          body: SafeArea(child: _pages.elementAt(_selectedIndex)),
+          backgroundColor:
+              _pages.first is ComputersPage ? Dk.of(context).ground : null,
+          body: SafeArea(
+              child: _pages.first is ComputersPage
+                  ? AnimatedSwitcher(
+                      duration: dkTime(context, 180),
+                      child: KeyedSubtree(
+                          key: ValueKey(_selectedIndex),
+                          child: _pages.elementAt(_selectedIndex)))
+                  : _pages.elementAt(_selectedIndex)),
         ));
+  }
+
+  Widget _myDeskBar(BuildContext context) {
+    final c = Dk.of(context);
+    return NavigationBarTheme(
+      data: NavigationBarThemeData(
+        backgroundColor: c.card,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: c.soft,
+        iconTheme: MaterialStateProperty.resolveWith((s) => IconThemeData(
+            color: s.contains(MaterialState.selected) ? c.green : c.muted)),
+        labelTextStyle: MaterialStateProperty.resolveWith((s) =>
+            s.contains(MaterialState.selected)
+                ? c.text(13, FontWeight.w600, c.green)
+                : c.text(13, FontWeight.w500, c.muted)),
+      ),
+      child: NavigationBar(
+        height: 72,
+        animationDuration: dkTime(context, 300),
+        selectedIndex: _selectedIndex,
+        onDestinationSelected: (i) => setState(() => _selectedIndex = i),
+        destinations: [
+          for (final p in _pages)
+            NavigationDestination(icon: p.icon, label: p.title)
+        ],
+      ),
+    );
   }
 
   Widget appTitle() {

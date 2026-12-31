@@ -46,6 +46,8 @@ import 'package:flutter_hbb/native/win32.dart'
 import 'package:flutter_hbb/native/common.dart'
     if (dart.library.html) 'package:flutter_hbb/web/common.dart';
 import 'package:flutter_hbb/utils/http_service.dart' as http;
+import 'package:flutter_hbb/mydesk/connect_card.dart';
+import 'package:flutter_hbb/mydesk/style.dart';
 
 final globalKey = GlobalKey<NavigatorState>();
 final navigationBarKey = GlobalKey();
@@ -906,6 +908,16 @@ class OverlayDialogManager {
         }
       }
 
+      if (isAndroid &&
+          [translate('Connecting...'), translate('Logging in...')]
+              .contains(text)) {
+        return CustomAlertDialog(
+          content: ConnectProgress(
+              step: text == translate('Logging in...') ? 1 : 0,
+              onCancel: showCancel ? cancel : null),
+          onCancel: showCancel ? cancel : null,
+        );
+      }
       return CustomAlertDialog(
         content: Container(
             constraints: const BoxConstraints(maxWidth: 240),
@@ -1117,6 +1129,7 @@ class CustomAlertDialog extends StatelessWidget {
       },
       child: AlertDialog(
           scrollable: true,
+          backgroundColor: isAndroid ? Dk.of(context).card : null,
           title: title,
           content: ConstrainedBox(
             constraints: contentBoxConstraints,
@@ -1248,6 +1261,24 @@ void msgBox(SessionID sessionId, String type, String title, String text,
     if (link.startsWith('http')) {
       launchUrl(Uri.parse(link));
     }
+  }
+
+  if (isAndroid && type.contains('error')) {
+    dialogManager.show(
+      (setState, close, context) => CustomAlertDialog(
+        content: ConnectProblem(
+          error: text,
+          onClose: submit,
+          onRetry: reconnect == null
+              ? null
+              : () => reconnect(dialogManager, sessionId, false),
+          retryIn: reconnectTimeout,
+        ),
+        onCancel: submit,
+      ),
+      tag: '$sessionId-$type-$title-$text-$link',
+    );
+    return;
   }
 
   if (type != "connecting" && type != "success" && !type.contains("nook")) {

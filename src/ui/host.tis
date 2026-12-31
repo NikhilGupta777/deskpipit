@@ -4,15 +4,39 @@ var error = "";
 var qr = "";
 var state = "";
 
+var waiting = ""; // the page to open once Windows says yes
+const PAIRING = 300;
+
 function self.ready() {
-    centerize(scaleIt(440), scaleIt(690));
+    centerize(scaleIt(440), scaleIt(730));
     view.windowMinSize = (scaleIt(400), scaleIt(480));
+    if (handler.reduce_motion()) $(body).attributes.addClass("still");
     draw();
-    self.timer(1s, function() {
-        // Typing is never interrupted: only the first page refreshes by itself.
-        if (page == "home" && read() != state) draw();
-        return true;
-    });
+    self.timer(1s, tick);
+}
+
+function tick() {
+    var next = read();
+    if (waiting && info.security) {
+        var to = waiting;
+        waiting = "";
+        if (to == "code") openCode(); else openPassword();
+    } else if (page == "home" && next != state) {
+        // Typing is never interrupted, and the button in use keeps the keyboard.
+        var id = view.focus ? view.focus.attributes["id"] : undefined;
+        draw(false);
+        if (id && $(#{id})) $(#{id}).state.focus = true;
+    }
+    if (page == "home" && info.left > 0) {
+        if ($(#left)) $(#left).text = clock(info.left);
+        if ($(#fill)) $(#fill).style.set { width: (info.left * 100 / PAIRING).toInteger() + "%" };
+    }
+    return true;
+}
+
+function clock(left) {
+    var secs = left % 60;
+    return (left / 60).toInteger() + ":" + (secs < 10 ? "0" : "") + secs;
 }
 
 function prettyId(id) {
@@ -28,26 +52,54 @@ function prettyId(id) {
 
 var info = {};
 function read() {
-    var list = { phones: [], left: 0 };
+    var list = { phones: [], left: 0, events: [], security: false };
     try { list = JSON.parse(handler.approved_phones()); } catch (e) {}
+    var status = handler.get_connect_status();
     info = {
         id: handler.get_id(),
-        online: handler.get_connect_status()[0] == 1,
+        online: status[0] == 1,
+        live: status[3],
         installed: handler.is_installed(),
         stopped: handler.get_option("stop-service") == "Y",
         password: handler.is_permanent_password_set(),
         code: handler.has_valid_2fa(),
         phones: list.phones,
+        security: list.security,
+        events: list.events,
         left: list.left
     };
-    return JSON.stringify(info);
+    // The countdown changes every second; it is written in place, not redrawn.
+    return JSON.stringify([info.id, info.online, info.live, info.installed, info.stopped, info.password,
+        info.code, info.phones, info.left > 0, info.events.length ? info.events[0] : 0]);
 }
 
-function row(name, note, side, last = false) {
+function lamp(on) {
+    return <span class={on ? "lamp on" : "lamp"}><div .halo></div><div></div></span>;
+}
+
+function row(name, note, side, last = false, step = []) {
     return <div class={last ? "row last" : "row"}>
+        {step}
         <div .what><div .name>{name}</div><div .muted>{note}</div></div>
         <div .side>{side}</div>
     </div>;
+}
+
+// Setup is one numbered list with a single green button: the next thing to do.
+function setup(i) {
+    var steps = [
+        [i.installed && !i.stopped, i.stopped && i.installed ? "Start MyDesk" : "Install MyDesk",
+            "Phones can connect only after this", i.stopped && i.installed ? "Start" : "Install", i.stopped && i.installed ? "start" : "install"],
+        [i.password, "Set a password", "A long one that you use nowhere else", "Set", "password"],
+        [i.code, "Google Authenticator", "A 6-digit code at every sign-in", "Set up", "code"]
+    ];
+    var now = -1;
+    for (var (n, s) in steps) if (!s[0] && now < 0) now = n;
+    return steps.map(function(s, n) {
+        var mark = <div class={s[0] ? "step done" : n == now ? "step now" : "step"}>{s[0] ? "\u2713" : "" + (n + 1)}</div>;
+        var side = s[0] ? "" : n == now ? <button .b id={s[4]}>{s[3]}</button> : <button .b .soft id={s[4]}>{s[3]}</button>;
+        return row(s[1], s[0] ? "Done" : s[2], side, n == 2, mark);
+    });
 }
 
 function home() {
@@ -60,42 +112,76 @@ function home() {
             <button .b .bad .remove code={p.code}>Remove</button>, n == i.phones.length - 1));
     }
     if (!phones.length) phones.push(row("None yet", "No phone can control this PC", "", true));
-    var secs = i.left % 60;
     return <div>
-        <div .title>{title}</div>
+        <div .top><div .title>{title}</div></div>
         <div .idcard>
             <div .label>Computer ID</div>
-            <div .digits .mono>{prettyId(i.id)}</div>
-            <div .label><span class={i.online ? "dot on" : "dot"}></span>{i.online ? "Connected to the server" : "Connecting to the server"}</div>
+            <div .line><div .digits .mono>{prettyId(i.id)}</div><button .copy #copy title="Copy the Computer ID">Copy</button></div>
+            <div .label>{lamp(i.online)}{i.online ? "Connected to the server" : "Connecting to the server"}</div>
         </div>
-        <div .card>
-            {i.installed ? [] : row("Install MyDesk", "Phones can connect only after this", <button .b #install>Install</button>)}
-            {i.installed && i.stopped ? row("MyDesk is stopped", "No phone can connect", <button .b #start>Start</button>) : []}
-            {row("Password", i.password ? "Set" : "Choose a long one that you use nowhere else",
-                i.password ? <button .b .soft #password>Change</button> : <button .b #password>Set</button>)}
-            {row("Google Authenticator", i.code ? "A code is asked at every new sign-in" : "Phone access stays off until this is on",
-                i.code ? <span .on>On</span> : <button .b #code>Set up</button>)}
-            {row("What phones may do", "Files, sound, terminal and more", <button .b .soft #allow>Change</button>, true)}
-        </div>
-        <div .head>Approved phones</div>
-        <div .card>{phones}</div>
+        {i.live ? <div .live>{lamp(true)}<div .words>{i.live == 1 ? "A phone is using this PC now" : i.live + " phones are using this PC now"}</div></div> : []}
+        {ready ? [] : <div .card>{setup(i)}</div>}
+        {ready || i.phones.length ? <div .head>Approved phones</div> : []}
+        {ready || i.phones.length ? <div .card>{phones}</div> : []}
         {i.left > 0
-            ? <div .note>Connect from the new phone now. Closes in {(i.left / 60).toInteger()}:{(secs < 10 ? "0" : "") + secs}.</div>
+            ? <div .note>
+                <div .name>Connect from the new phone now</div>
+                <div>Only one phone gets in. This closes in <b #left>{clock(i.left)}</b>.</div>
+                <div .bar><div .fill #fill></div></div>
+              </div>
             : <div .foot>
                 {ready ? <button .b .wide #pair>Approve a phone</button>
                     : <button .b .wide disabled>Approve a phone</button>}
                 {i.phones.length ? <button .b .bad .wide #block>Block all</button> : []}
               </div>}
+        {ready || i.phones.length || i.events.length ? <div .card>
+            {row("Recent activity", i.events.length ? line(i.events[0]) : "Sign-ins and refusals show here", <button .b .soft #activity>Open</button>)}
+            {row("What phones may do", "Files, sound, terminal and more", <button .b .soft #allow>Change</button>, !ready)}
+            {ready ? row("Password", "Set", <button .b .soft #password>Change</button>) : []}
+            {ready ? row("Google Authenticator", "On. Set it up again if you lose that phone", <button .b .soft #code>Reset</button>, true) : []}
+        </div> : <div .tip>After these steps, press Approve a phone and connect from MyDesk on your phone.</div>}
+        <div .error>{error}</div>
+    </div>;
+}
+
+function when(at) {
+    var mins = ((new Date()).valueOf() - at) / 60000;
+    if (mins < 1) return "just now";
+    if (mins < 60) return mins.toInteger() + " min ago";
+    if (mins < 1440) return (mins / 60).toInteger() + " h ago";
+    return (mins / 1440).toInteger() + (mins < 2880 ? " day ago" : " days ago");
+}
+function line(e) { return (e.name || "Unknown phone") + ", " + (e.ok ? "signed in " : "refused ") + when(e.at); }
+
+function activityPage() {
+    var rows = [];
+    for (var (n, e) in info.events) {
+        rows.push(<div class={n == info.events.length - 1 ? "ev last" : "ev"}>
+            <div class={e.ok ? "mark ok" : "mark"}></div>
+            <div .what><div .name>{(e.name || "Unknown phone") + (e.ok ? "" : " was refused")}</div>
+                <div .muted>{(e.ok ? "Signed in" : e.text) + ", " + when(e.at) + (e.count > 1 ? ", " + e.count + " times" : "")}</div></div>
+        </div>);
+    }
+    if (!rows.length) rows.push(row("Nothing yet", "Each sign-in and each refusal is listed here", "", true));
+    return <div>
+        <div .top><div .title>Recent activity</div></div>
+        <div .card>{rows}</div>
+        <div .foot><button .b .soft .wide .back>Back</button></div>
+        <div .tip>If you see a sign-in that was not you, press Back, then Block all, and change the password.</div>
         <div .error>{error}</div>
     </div>;
 }
 
 function passwordPage() {
     return <div>
-        <div .title>Set the password</div>
+        <div .top><div .title>Set the password</div></div>
         <div .panel>
-            <p>Use at least 12 characters, with capital and small letters and a number.</p>
             <label>New password</label><input|password .field #p0 />
+            <div .rules>
+                <div #r0>12 characters or more</div>
+                <div #r1>A capital and a small letter</div>
+                <div #r2>A number</div>
+            </div>
             <label>Type it again</label><input|password .field #p1 />
         </div>
         <div .foot><button .b .soft .wide .back>Cancel</button><button .b .wide #savepassword>Save password</button></div>
@@ -103,9 +189,18 @@ function passwordPage() {
     </div>;
 }
 
+function checks(a) { return [a.length >= 12, !!a.match(/[A-Z]/) && !!a.match(/[a-z]/), !!a.match(/[0-9]/)]; }
+event change $(#p0) (evt, me) {
+    for (var (n, ok) in checks("" + (me.value || ""))) {
+        var el = $(#r{n});
+        if (!el) continue;
+        if (ok) el.attributes.addClass("ok"); else el.attributes.removeClass("ok");
+    }
+}
+
 function codePage() {
     return <div>
-        <div .title>Google Authenticator</div>
+        <div .top><div .title>Google Authenticator</div></div>
         <div .panel>
             <p>1. Open Google Authenticator and tap the plus button.<br/>2. Scan this code.<br/>3. Type the 6 digits it shows.</p>
             <img .qr src={qr} />
@@ -134,42 +229,59 @@ function rightsPage() {
             : <button|checkbox .right key={r[0]}>{r[1]}</button>;
     });
     return <div>
-        <div .title>What phones may do</div>
+        <div .top><div .title>What phones may do</div></div>
         <div .panel .opts>{items}</div>
         <div .foot><button .b .soft .wide .back>Cancel</button><button .b .wide #saverights>Save</button></div>
         <div .error>{error}</div>
     </div>;
 }
 
-function draw() {
+function draw(fresh = true) {
     if (page == "home") state = read();
-    $(body).content(page == "password" ? passwordPage() : page == "code" ? codePage()
-        : page == "rights" ? rightsPage() : home());
+    $(body).content(<div class={fresh ? "fresh" : ""}>{page == "password" ? passwordPage() : page == "code" ? codePage()
+        : page == "rights" ? rightsPage() : page == "activity" ? activityPage() : home()}</div>);
+    if ($(#fill)) $(#fill).style.set { width: (info.left * 100 / PAIRING).toInteger() + "%" };
 }
 function go(to, message = "") { page = to; error = message; draw(); }
 function fail(message) { error = message; $(.error).text = message; }
 
 function admin(args) {
     // Windows asks the person at this computer; without a yes nothing changes.
-    go("home", handler.phone_admin(args) ? "" : "Administrator permission was not given, so nothing changed.");
+    var ok = handler.phone_admin(args);
+    go("home", ok ? "" : "Administrator permission was not given, so nothing changed.");
+    return ok;
 }
-
-event click $(#install) { handler.install_me("startmenu desktopicon ", ""); }
-event click $(#start) { handler.set_option("stop-service", ""); }
-event click $(#password) { go("password"); $(#p0).state.focus = true; }
-event click $(#allow) { go("rights"); }
-event click $(#pair) { admin("--pair-phone"); }
-event click $(#block) { admin("--block-all-phones"); }
-event click $(button.remove) (evt, me) { admin("--remove-phone " + me.attributes["code"]); }
-event click $(button.back) { go("home"); }
-
-event click $(#code) {
+// Replacing a password or code that is already set needs that same yes first.
+function guarded(isSet, to) {
+    read();
+    if (!isSet || info.security) return to == "code" ? openCode() : openPassword();
+    if (admin("--unlock-security")) waiting = to;
+}
+function openPassword() { go("password"); $(#p0).state.focus = true; }
+function openCode() {
     var made = handler.generate2fa();
     if (!made) return go("home", "MyDesk is still starting. Try again in a moment.");
     qr = handler.generate_2fa_img_src(made);
     go("code");
     $(#digits).state.focus = true;
 }
+
+event click $(#install) { handler.install_me("startmenu desktopicon ", ""); }
+event click $(#start) { handler.set_option("stop-service", ""); }
+event click $(#password) { guarded(info.password, "password"); }
+event click $(#code) { guarded(info.code, "code"); }
+event click $(#allow) { go("rights"); $(button.right).state.focus = true; }
+event click $(#activity) { go("activity"); $(button.back).state.focus = true; }
+event click $(#pair) { admin("--pair-phone"); }
+event click $(#block) { admin("--block-all-phones"); }
+event click $(button.remove) (evt, me) { admin("--remove-phone " + me.attributes["code"]); }
+event click $(button.back) { go("home"); }
+event click $(#copy) (evt, me) {
+    view.clipboard(#put, "" + info.id);
+    me.text = "Copied";
+    me.timer(1500ms, function() { me.text = "Copy"; });
+}
+
 event click $(#savecode) {
     if (!handler.verify2fa(("" + ($(#digits).value || "")).trim()))
         return fail("That code is not right. Wait for the next one and try again.");
@@ -177,10 +289,10 @@ event click $(#savecode) {
 }
 event click $(#savepassword) {
     var a = ("" + ($(#p0).value || "")).trim();
-    if (a.length < 12 || !a.match(/[A-Z]/) || !a.match(/[a-z]/) || !a.match(/[0-9]/))
-        return fail("Use 12 or more characters, with A-Z, a-z and 0-9.");
+    var c = checks(a);
+    if (!c[0] || !c[1] || !c[2]) return fail("Use 12 or more characters, with A-Z, a-z and 0-9.");
     if (a != ("" + ($(#p1).value || "")).trim()) return fail("The two passwords are not the same.");
-    handler.set_permanent_password(a);
+    if (!handler.set_permanent_password(a)) return fail("It was not saved. Press Cancel, then Change, and try again.");
     go("home");
 }
 event click $(#saverights) {
@@ -188,6 +300,7 @@ event click $(#saverights) {
     go("home");
 }
 event keydown (evt) {
+    if (evt.keyCode == Event.VK_ESCAPE && page != "home") { go("home"); return true; }
     if (isEnterKey(evt)) {
         var b = $(#savecode) || $(#savepassword);
         if (b) { b.sendEvent("click"); return true; }

@@ -45,6 +45,7 @@ import '../common/widgets/dialog.dart';
 import 'input_model.dart';
 import 'platform_model.dart';
 import 'package:flutter_hbb/utils/scale.dart';
+import 'package:flutter_hbb/mydesk/connect_card.dart';
 
 import 'package:flutter_hbb/generated_bridge.dart'
     if (dart.library.html) 'package:flutter_hbb/web/bridge.dart';
@@ -928,9 +929,14 @@ class FfiModel with ChangeNotifier {
     }
 
     if (type == 're-input-password') {
-      wrongPasswordDialog(sessionId, dialogManager, type, title, text);
+      if (isAndroid) {
+        enterPasswordDialog(sessionId, dialogManager, wrong: true);
+      } else {
+        wrongPasswordDialog(sessionId, dialogManager, type, title, text);
+      }
     } else if (type == 'input-2fa') {
-      enter2FaDialog(sessionId, dialogManager);
+      enter2FaDialog(sessionId, dialogManager,
+          wrong: title == 'Wrong 2FA Code');
     } else if (type == 'input-password') {
       enterPasswordDialog(sessionId, dialogManager);
     } else if (type == 'terminal-admin-login' ||
@@ -1209,10 +1215,12 @@ class FfiModel with ChangeNotifier {
     dialogManager.show(
       (setState, close, context) => CustomAlertDialog(
           title: null,
-          content: SelectionArea(child: msgboxContent(type, title, text)),
-          actions: [
-            dialogButton("Cancel", onPressed: onClose, isOutline: true)
-          ],
+          content: isAndroid
+              ? ConnectProgress(step: 2, onCancel: onClose)
+              : SelectionArea(child: msgboxContent(type, title, text)),
+          actions: isAndroid
+              ? null
+              : [dialogButton("Cancel", onPressed: onClose, isOutline: true)],
           onCancel: onClose),
       tag: '$sessionId-waiting-for-image',
     );
