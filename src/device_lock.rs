@@ -23,6 +23,12 @@ pub const APP_NAME: &str = "MyDesk";
 const DOMAIN: &[u8] = b"mydesk-device-proof-v1";
 const PAIRING_MS: i64 = 5 * 60 * 1000;
 const MAX_PHONES: usize = 5;
+/// Where people get the source. Set `MYDESK_SOURCE_URL` when building; without it the apps show
+/// the licence and no link.
+pub const SOURCE_URL: &str = match option_env!("MYDESK_SOURCE_URL") {
+    Some(url) => url,
+    None => "",
+};
 pub const CHALLENGE_LEN: usize = 32;
 
 pub const ERR_NOT_APPROVED: &str = "This phone is not approved on this computer";

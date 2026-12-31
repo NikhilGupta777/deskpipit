@@ -1,6 +1,12 @@
-MyDesk is a modified version of RustDesk 1.5.5 (https://github.com/rustdesk/rustdesk),
-under the GNU Affero General Public License v3. See LICENCE. Whoever receives this
-program may ask for its source code, which must be given under the same licence.
+MyDesk
 
-The Windows program uses Sciter Engine (http://sciter.com/), copyright Terra Informatica Software, Inc.
-Fonts in the Android app: IBM Plex, SIL Open Font License 1.1.
+MyDesk is a modified version of RustDesk 1.5.5 (https://github.com/rustdesk/rustdesk),
+copyright Purslane Tech Pte. Ltd. and contributors. It was changed in December 2026;
+CHANGELOG.md lists the changes. It is not made or endorsed by the RustDesk team.
+
+Both are under the GNU Affero General Public License v3. See LICENCE. There is no
+warranty. Whoever receives this program may get its source code from the place that gave it out.
+
+The Windows program uses Sciter Engine (http://sciter.com/), copyright Terra Informatica
+Software, Inc. Sciter is not open source; its library is loaded as a separate file.
+Fonts in the Android app: IBM Plex, copyright IBM Corp., SIL Open Font License 1.1.

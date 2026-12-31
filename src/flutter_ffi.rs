@@ -3038,6 +3038,8 @@ pub fn main_get_common(key: String) -> String {
         return false.to_string();
     } else if key == "mydesk-device-code" {
         return crate::device_lock::fingerprint(&hbb_common::config::Config::get_key_pair().1);
+    } else if key == "mydesk-source-url" {
+        return crate::device_lock::SOURCE_URL.to_owned();
     } else if key == "transfer-job-id" {
         return base::fs::get_next_job_id().to_string();
     } else if key == "is-remote-modify-enabled-by-control-permissions" {

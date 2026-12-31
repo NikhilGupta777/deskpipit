@@ -38,7 +38,8 @@ class SettingsPage extends StatefulWidget implements PageShape {
   State<SettingsPage> createState() => _SettingsState();
 }
 
-const url = 'https://rustdesk.com/';
+// Empty when the app was built without MYDESK_SOURCE_URL.
+final url = bind.mainGetCommonSync(key: 'mydesk-source-url');
 
 enum KeepScreenOn {
   never,
@@ -1061,14 +1062,15 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
           tiles: [
             SettingsTile(
                 onPressed: (context) async {
-                  await launchUrl(Uri.parse(url));
+                  if (url.isNotEmpty) await launchUrl(Uri.parse(url));
                 },
                 title: Text('${translate('Version')}: $version'),
                 value: Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text('rustdesk.com',
+                  child: Text('Open source, AGPL-3.0. Based on RustDesk.',
                       style: TextStyle(
-                        decoration: TextDecoration.underline,
+                        decoration:
+                            url.isEmpty ? null : TextDecoration.underline,
                       )),
                 ),
                 leading: Icon(Icons.info)),
@@ -1096,12 +1098,13 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
                   child: Text(_myId),
                 ),
                 leading: Icon(Icons.perm_identity)),
-            SettingsTile(
-              title: Text(translate("Privacy Statement")),
-              onPressed: (context) =>
-                  launchUrlString('https://rustdesk.com/privacy.html'),
-              leading: Icon(Icons.privacy_tip),
-            )
+            if (url.isNotEmpty)
+              SettingsTile(
+                title: const Text('How MyDesk protects you'),
+                onPressed: (context) =>
+                    launchUrlString('$url/blob/HEAD/docs/SECURITY-DESIGN.md'),
+                leading: Icon(Icons.privacy_tip),
+              )
           ],
         ),
       ],
@@ -1212,12 +1215,11 @@ void showAbout(OverlayDialogManager dialogManager) {
         Text('Version: $version'),
         InkWell(
             onTap: () async {
-              const url = 'https://rustdesk.com/';
-              await launchUrl(Uri.parse(url));
+              if (url.isNotEmpty) await launchUrl(Uri.parse(url));
             },
             child: Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text('rustdesk.com',
+              child: Text('Open source, AGPL-3.0. Based on RustDesk.',
                   style: TextStyle(
                     decoration: TextDecoration.underline,
                   )),

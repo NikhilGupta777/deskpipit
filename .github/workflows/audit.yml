@@ -1,0 +1,13 @@
+name: Known flaws in libraries
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - run: cargo install cargo-audit --locked
+      # Ends red while any known flaw is listed; docs/SECURITY-DESIGN.md names the ones in the shipped apps.
+      - run: cargo audit

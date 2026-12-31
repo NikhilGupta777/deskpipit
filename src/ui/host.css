@@ -90,3 +90,6 @@ input.field:focus { border: 2px solid #0B6B53; }
 .ev .mark.ok { background: #0B6B53; }
 .ev .what { width: *; }
 .tip { color: #52645D; font-size: 14dip; margin-top: 14dip; }
+.about { color: #52645D; font-size: 13dip; margin-top: 4dip; }
+.about a { color: #0B6B53; text-decoration: underline; cursor: pointer; }
+.about a:focus { outline: 2px solid #12966F; }

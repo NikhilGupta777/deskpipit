@@ -705,6 +705,10 @@ impl UI {
         has_valid_2fa()
     }
 
+    fn source_url(&self) -> String {
+        crate::device_lock::SOURCE_URL.to_owned()
+    }
+
     /// Whether Windows is set to show no animations.
     fn reduce_motion(&self) -> bool {
         #[cfg(windows)]
@@ -876,6 +880,7 @@ impl sciter::EventHandler for UI {
         fn get_login_device_info();
         fn support_remove_wallpaper();
         fn has_valid_2fa();
+        fn source_url();
         fn reduce_motion();
         fn approved_phones();
         fn phone_admin(String);

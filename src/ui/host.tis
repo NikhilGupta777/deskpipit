@@ -141,6 +141,7 @@ function home() {
             {ready ? row("Google Authenticator", "On. Set it up again if you lose that phone", <button .b .soft #code>Reset</button>, true) : []}
         </div> : <div .tip>After these steps, press Approve a phone and connect from MyDesk on your phone.</div>}
         <div .error>{error}</div>
+        <div .about>{handler.source_url() ? <a #source href="#">MyDesk</a> : "MyDesk"} is open source under AGPL-3.0, with no warranty. Based on RustDesk.</div>
     </div>;
 }
 
@@ -271,6 +272,7 @@ event click $(#start) { handler.set_option("stop-service", ""); }
 event click $(#password) { guarded(info.password, "password"); }
 event click $(#code) { guarded(info.code, "code"); }
 event click $(#allow) { go("rights"); $(button.right).state.focus = true; }
+event click $(#source) { handler.open_url(handler.source_url()); return true; }
 event click $(#activity) { go("activity"); $(button.back).state.focus = true; }
 event click $(#pair) { admin("--pair-phone"); }
 event click $(#block) { admin("--block-all-phones"); }
