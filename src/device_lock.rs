@@ -27,6 +27,7 @@ pub const CHALLENGE_LEN: usize = 32;
 
 pub const ERR_NOT_APPROVED: &str = "This phone is not approved on this computer";
 pub const ERR_INSECURE: &str = "The connection could not be verified as secure";
+pub const ERR_LOCKED: &str = "Too many wrong attempts from this phone. Try again in 15 minutes";
 pub const ERR_NO_2FA: &str = "Set up Google Authenticator on this computer first";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -46,6 +47,9 @@ pub struct Approved {
     /// Milliseconds since the epoch until which one new phone may enrol; 0 when closed.
     #[serde(default)]
     pub pairing_until: i64,
+    /// Until when the password and the Google Authenticator secret may be replaced.
+    #[serde(default)]
+    pub security_until: i64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -112,9 +116,7 @@ impl Approved {
 
     fn pairing_open(&self, now: i64) -> bool {
         // The upper bound stops a clock set back from leaving pairing open for longer.
-        self.pairing_until > now
-            && self.pairing_until - now <= PAIRING_MS
-            && self.phones.len() < MAX_PHONES
+        window_open(self.pairing_until, now) && self.phones.len() < MAX_PHONES
     }
 
     pub fn decide(
@@ -147,7 +149,7 @@ impl Approved {
         self.phones.push(Phone {
             key: crate::encode64(pk),
             code: fingerprint(pk),
-            name: name.chars().filter(|c| !c.is_control()).take(64).collect(),
+            name: clean(name),
             added: now,
         });
         self.pairing_until = 0;
@@ -166,6 +168,24 @@ impl Approved {
 #[cfg(test)]
 lazy_static::lazy_static! {
     static ref TEST_PATH: std::sync::Mutex<Option<PathBuf>> = Default::default();
+}
+
+/// A name comes from the other side. Characters that hide or reorder text are dropped, so it
+/// cannot be made to look like another phone or like part of the window.
+fn clean(name: &str) -> String {
+    name.chars()
+        .filter(|c| {
+            !c.is_control()
+                && !matches!(*c as u32, 0x200B..=0x200F | 0x202A..=0x202E | 0x2060..=0x206F | 0xFEFF)
+        })
+        .take(40)
+        .collect::<String>()
+        .trim()
+        .to_owned()
+}
+
+fn window_open(until: i64, now: i64) -> bool {
+    until > now && until - now <= PAIRING_MS
 }
 
 fn path() -> ResultType<PathBuf> {
@@ -228,7 +248,153 @@ pub fn summary() -> String {
     } else {
         0
     };
-    serde_json::json!({ "phones": phones, "left": left }).to_string()
+    serde_json::json!({
+        "phones": phones,
+        "left": left,
+        "security": window_open(list.security_until, now),
+        "events": path().map(|p| load_events(&p)).unwrap_or_default(),
+    })
+    .to_string()
+}
+
+const MAX_EVENTS: usize = 30;
+const LOCK_AFTER: u32 = 5;
+const LOCK_MS: i64 = 15 * 60 * 1000;
+const CODE_LIFE_MS: i64 = 120 * 1000;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Event {
+    pub at: i64,
+    pub name: String,
+    pub text: String,
+    /// True for a sign-in, false for a refusal.
+    pub ok: bool,
+    pub count: u32,
+}
+
+fn events_path(list: &Path) -> PathBuf {
+    list.with_file_name("sign-ins.json")
+}
+
+fn load_events(list: &Path) -> Vec<Event> {
+    std::fs::read(events_path(list))
+        .ok()
+        .and_then(|d| serde_json::from_slice(&d).ok())
+        .unwrap_or_default()
+}
+
+/// Repeats within a minute become one line, so a stranger who keeps trying cannot push the
+/// owner's own entries out or fill the disk. Returns whether a write is worth it.
+fn add_event(events: &mut Vec<Event>, name: &str, text: &str, ok: bool, now: i64) -> bool {
+    if let Some(last) = events.first_mut() {
+        // Strangers can change their name on every try, so a refusal merges on its reason alone.
+        if last.ok == ok && last.text == text && (!ok || last.name == name) && now - last.at < 60_000
+        {
+            last.count = last.count.saturating_add(1);
+            // Written at 2, 4, 8 and so on.
+            return last.count.is_power_of_two();
+        }
+    }
+    events.insert(
+        0,
+        Event {
+            at: now,
+            name: name.to_owned(),
+            text: text.to_owned(),
+            ok,
+            count: 1,
+        },
+    );
+    events.truncate(MAX_EVENTS);
+    true
+}
+
+lazy_static::lazy_static! {
+    static ref EVENTS: std::sync::Mutex<Option<Vec<Event>>> = Default::default();
+    static ref WRONG: std::sync::Mutex<std::collections::HashMap<Vec<u8>, (u32, i64)>> = Default::default();
+    static ref SESSIONS: std::sync::Mutex<Vec<(u64, Vec<u8>)>> = Default::default();
+    static ref USED_CODES: std::sync::Mutex<Vec<(String, i64)>> = Default::default();
+}
+
+pub fn record(name: &str, text: &str, ok: bool) {
+    let Ok(path) = path() else {
+        return;
+    };
+    let mut guard = EVENTS.lock().unwrap();
+    let events = guard.get_or_insert_with(|| load_events(&path));
+    if add_event(events, &clean(name), text, ok, get_time()) {
+        if let Ok(data) = serde_json::to_vec(events) {
+            std::fs::write(events_path(&path), data).ok();
+        }
+    }
+}
+
+/// Wrong passwords and codes are counted per phone key. Counting per address, as upstream does,
+/// lets a stolen phone go on guessing by changing networks.
+pub fn wrong_attempt(pk: &[u8]) {
+    count_wrong(&mut WRONG.lock().unwrap(), pk, get_time());
+}
+
+fn count_wrong(map: &mut std::collections::HashMap<Vec<u8>, (u32, i64)>, pk: &[u8], now: i64) {
+    let entry = map.entry(pk.to_vec()).or_insert((0, 0));
+    entry.0 += 1;
+    if entry.0 >= LOCK_AFTER {
+        *entry = (0, now + LOCK_MS);
+    }
+}
+
+pub fn is_locked(pk: &[u8]) -> bool {
+    WRONG
+        .lock()
+        .unwrap()
+        .get(pk)
+        .map_or(false, |(_, until)| *until > get_time())
+}
+
+pub fn clear_wrong(pk: &[u8]) {
+    WRONG.lock().unwrap().remove(pk);
+}
+
+/// Remembers which phone gave the code for a session. Zero is what a client that sends no
+/// session id has, so it never counts.
+pub fn own_session(id: u64, pk: &[u8]) {
+    if id != 0 {
+        let mut all = SESSIONS.lock().unwrap();
+        all.retain(|(other, _)| *other != id);
+        all.push((id, pk.to_vec()));
+        if all.len() > 64 {
+            all.remove(0);
+        }
+    }
+}
+
+pub fn owns_session(id: u64, pk: &[u8]) -> bool {
+    id != 0 && SESSIONS.lock().unwrap().iter().any(|(i, k)| *i == id && k == pk)
+}
+
+/// A Google Authenticator code opens one session. Without this, a code read over someone's
+/// shoulder works again until it changes.
+pub fn use_code(code: &str) -> bool {
+    use_code_at(&mut USED_CODES.lock().unwrap(), code, get_time())
+}
+
+fn use_code_at(used: &mut Vec<(String, i64)>, code: &str, now: i64) -> bool {
+    used.retain(|(_, at)| (now - at).abs() < CODE_LIFE_MS);
+    if used.iter().any(|(c, _)| c == code) {
+        return false;
+    }
+    used.push((code.to_owned(), now));
+    true
+}
+
+/// Whether the password or the Google Authenticator secret may be replaced now. The first time
+/// needs nothing; after that, only within minutes of an administrator prompt. So a program
+/// running as the user cannot quietly swap them for its own.
+pub fn may_change_security(already_set: bool) -> bool {
+    !already_set
+        || path().map_or(true, |p| {
+            window_open(load_from(&p).security_until, get_time())
+        })
 }
 
 lazy_static::lazy_static! {
@@ -253,7 +419,7 @@ pub fn enrol(pk: &[u8], name: &str) -> bool {
     }
 }
 
-/// `--pair-phone`, `--list-phones`, `--remove-phone <fingerprint>`, `--block-all-phones`.
+/// `--pair-phone`, `--unlock-security`, `--list-phones`, `--remove-phone <fingerprint>`, `--block-all-phones`.
 /// Writing fails without administrator rights, which is the check.
 pub fn command(args: &[String]) -> Option<String> {
     fn edit(f: impl FnOnce(&mut Approved) -> ResultType<String>) -> String {
@@ -274,6 +440,10 @@ pub fn command(args: &[String]) -> Option<String> {
             }
             l.pairing_until = get_time() + PAIRING_MS;
             Ok("Pairing is open for 5 minutes, for one phone.".to_owned())
+        }),
+        "--unlock-security" => edit(|l| {
+            l.security_until = get_time() + PAIRING_MS;
+            Ok("The password and Google Authenticator can be changed for 5 minutes.".to_owned())
         }),
         "--block-all-phones" => edit(|l| {
             *l = Default::default();
@@ -338,6 +508,11 @@ pub fn apply_policy() {
         ("allow-insecure-tls-fallback", "N"),
         // The stock updater would replace this build with an unlocked one.
         ("allow-auto-update", "N"),
+        // Network features MyDesk does not need. Each is code a stranger could reach.
+        ("enable-webrtc", "N"),
+        ("allow-websocket", "N"),
+        // The window that shows a connected phone can never be hidden.
+        ("allow-hide-cm", "N"),
     ];
     // Set when the installers are built, so another program cannot point them elsewhere.
     for (key, value) in [
@@ -360,15 +535,21 @@ pub fn apply_policy() {
     for k in ["enable-terminal", "enable-camera"] {
         defaults.insert(k.to_owned(), "N".to_owned());
     }
+    // A phone left connected and idle is signed out.
+    defaults.insert("allow-auto-disconnect".to_owned(), "Y".to_owned());
+    defaults.insert("auto-disconnect-timeout".to_owned(), "30".to_owned());
     drop(defaults);
 
     // On the phone, so a computer that is broken into cannot read what the phone copies, such as
     // a one-time code. It can be turned on for a session from its menu.
+    // And the computer locks itself when the phone disconnects.
     #[cfg(any(target_os = "android", target_os = "ios"))]
-    DEFAULT_DISPLAY_SETTINGS
-        .write()
-        .unwrap()
-        .insert("disable_clipboard".to_owned(), "Y".to_owned());
+    for k in ["disable_clipboard", "lock_after_session_end"] {
+        DEFAULT_DISPLAY_SETTINGS
+            .write()
+            .unwrap()
+            .insert(k.to_owned(), "Y".to_owned());
+    }
 
     let mut local = OVERWRITE_LOCAL_SETTINGS.write().unwrap();
     for k in ["enable-check-update", "allow-auto-update"] {
@@ -396,6 +577,7 @@ mod tests {
                 added: 1,
             }],
             pairing_until: 0,
+            security_until: 0,
         }
     }
 
@@ -478,6 +660,53 @@ mod tests {
         std::fs::write(&file, b"{broken").unwrap();
         assert!(!load_from(&file).is_approved(&pk));
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_code_works_once() {
+        let mut used = Vec::new();
+        assert!(use_code_at(&mut used, "123456", 0));
+        assert!(!use_code_at(&mut used, "123456", 89_000));
+        assert!(use_code_at(&mut used, "654321", 89_000));
+        assert!(use_code_at(&mut used, "123456", 300_000));
+    }
+
+    #[test]
+    fn a_session_belongs_to_one_phone() {
+        own_session(77, b"mine");
+        own_session(0, b"mine");
+        assert!(owns_session(77, b"mine"));
+        assert!(!owns_session(77, b"thief") && !owns_session(78, b"mine"));
+        assert!(!owns_session(0, b"mine"));
+    }
+
+    #[test]
+    fn a_phone_is_locked_after_five_wrong_attempts() {
+        let mut map = Default::default();
+        for _ in 0..4 {
+            count_wrong(&mut map, b"a", 1000);
+        }
+        assert_eq!(map[&b"a"[..]].1, 0);
+        count_wrong(&mut map, b"a", 1000);
+        assert_eq!(map[&b"a"[..]].1, 1000 + LOCK_MS);
+        assert!(!map.contains_key(&b"b"[..]));
+    }
+
+    #[test]
+    fn strangers_cannot_flood_the_history() {
+        let mut events = Vec::new();
+        add_event(&mut events, "Pixel", "Signed in", true, 0);
+        for i in 0..10_000 {
+            add_event(&mut events, &format!("x{i}"), ERR_NOT_APPROVED, false, 1000 + i);
+        }
+        assert_eq!(events.len(), 2);
+        assert_eq!((events[0].count, events[1].name.as_str()), (10_000, "Pixel"));
+    }
+
+    #[test]
+    fn names_cannot_hide_or_reorder_text() {
+        assert_eq!(clean("Pi\u{202E}xel\n\u{200B} 9 "), "Pixel 9");
+        assert_eq!(clean(&"a".repeat(500)).len(), 40);
     }
 
     #[test]
@@ -717,6 +946,15 @@ mod tests {
                 assert_eq!(last, "IN");
             }
 
+            // The code that just worked does not work again, even for the approved phone.
+            let mut again = call(true).await;
+            assert_eq!(again.login(Some(&mine), PASSWORD).await, crate::client::REQUIRE_2FA);
+            let used = totp.generate_current().unwrap();
+            use_code(&used);
+            assert_eq!(again.code(used).await, crate::client::LOGIN_MSG_2FA_WRONG);
+            let log = load_events(&file);
+            assert!(log.iter().any(|e| e.ok) && log.iter().any(|e| e.text == ERR_NOT_APPROVED));
+
             // Removed while connected: the session ends without any help from the phone.
             save_to(&file, &Approved::default()).unwrap();
             let started = std::time::Instant::now();
@@ -724,6 +962,20 @@ mod tests {
                 assert!(started.elapsed().as_secs() < 10, "still connected");
             }
             assert_eq!(call(true).await.login(Some(&mine), PASSWORD).await, ERR_NOT_APPROVED);
+
+            // Five wrong passwords lock that phone out, right password or not.
+            save_to(&file, &approved(&mine.0)).unwrap();
+            clear_wrong(&mine.0);
+            for _ in 0..5 {
+                wrong_attempt(&mine.0);
+            }
+            assert_eq!(call(true).await.login(Some(&mine), PASSWORD).await, ERR_LOCKED);
+            clear_wrong(&mine.0);
+
+            // The password and the code can be replaced only after an administrator prompt.
+            assert!(may_change_security(false) && !may_change_security(true));
+            save_to(&file, &Approved { security_until: get_time() + 1000, ..Default::default() }).unwrap();
+            assert!(may_change_security(true));
 
             *TEST_PATH.lock().unwrap() = None;
             Config::set_option("2fa".into(), old_2fa);

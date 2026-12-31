@@ -331,7 +331,8 @@ impl RendezvousMediator {
                 sleep(1.).await;
             }
         }
-        crate::hbbs_http::sync::start();
+        // MyDesk has no management server, so nothing may send this computer orders or collect
+        // its details: hbbs_http::sync is never started.
         #[cfg(target_os = "windows")]
         if crate::platform::is_installed() && crate::is_server() {
             crate::updater::start_auto_update();

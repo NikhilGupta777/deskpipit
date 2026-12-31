@@ -80,8 +80,14 @@ pub fn start(args: &mut [String]) {
         sciter::GFX_LAYER::WARP
     )));
     use sciter::SCRIPT_RUNTIME_FEATURES::*;
-    allow_err!(sciter::set_options(sciter::RuntimeOptions::ScriptFeatures(
+    // The window needs no files, sockets or code made at run time.
+    let features = if hbb_common::config::is_incoming_only() {
+        ALLOW_SYSINFO as u8
+    } else {
         ALLOW_FILE_IO as u8 | ALLOW_SOCKET_IO as u8 | ALLOW_EVAL as u8 | ALLOW_SYSINFO as u8
+    };
+    allow_err!(sciter::set_options(sciter::RuntimeOptions::ScriptFeatures(
+        features
     )));
     let mut frame = sciter::WindowBuilder::main_window().create();
     #[cfg(windows)]
@@ -220,8 +226,8 @@ impl UI {
         update_temporary_password()
     }
 
-    fn set_permanent_password(&self, password: String) {
-        let _ = set_permanent_password_with_result(password);
+    fn set_permanent_password(&self, password: String) -> bool {
+        set_permanent_password_with_result(password)
     }
 
     fn is_local_permanent_password_set(&self) -> bool {
@@ -447,6 +453,7 @@ impl UI {
         v.push(x.status_num);
         v.push(x.key_confirmed);
         v.push(x.id);
+        v.push(x.video_conn_count as i32);
         v
     }
 

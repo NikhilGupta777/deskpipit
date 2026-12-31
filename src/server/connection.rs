@@ -2018,6 +2018,8 @@ impl Connection<'_> {
             );
             if decision == Decision::Denied {
                 ERR_NOT_APPROVED
+            } else if is_locked(&self.lr.device_pk) {
+                ERR_LOCKED
             } else if crate::auth_2fa::get_2fa(None).is_none() {
                 ERR_NO_2FA
             } else {
@@ -2025,6 +2027,7 @@ impl Connection<'_> {
             }
         };
         log::warn!("Refused {} from {}: {}", self.lr.my_id, self.ip, error);
+        record(&self.lr.my_name, error, false);
         self.send_login_error_before_close(error).await;
         None
     }
@@ -2038,7 +2041,12 @@ impl Connection<'_> {
         let Some(device) = self.device_lock_gate().await else {
             return false;
         };
-        if !self.passed_2fa && self.is_recent_session(true) {
+        // Opening files or the terminal beside a live session needs no second code, but only from
+        // the phone that gave the first one and only within that session.
+        if !self.passed_2fa
+            && crate::device_lock::owns_session(self.lr.session_id, &self.lr.device_pk)
+            && self.is_recent_session(true)
+        {
             self.passed_2fa = true;
         }
         if self.require_2fa.is_none() && !self.passed_2fa {
@@ -2103,6 +2111,8 @@ impl Connection<'_> {
                 .await;
             return false;
         }
+        crate::device_lock::clear_wrong(&self.lr.device_pk);
+        crate::device_lock::record(&self.lr.my_name, "Signed in", true);
         self.lr.trusted_device_v2_token.clear();
         self.authorized = true;
         self.unauthorized_id = None;
@@ -3334,6 +3344,8 @@ impl Connection<'_> {
                 }
                 if !self.validate_password(allow_logon_screen_password) {
                     self.update_failure_with_scope(failure, false, 0, FailureScope::Default);
+                    crate::device_lock::wrong_attempt(&self.lr.device_pk);
+                    crate::device_lock::record(&self.lr.my_name, "Wrong password", false);
                     self.check_update_temporary_password(false);
                     self.send_login_error(crate::client::LOGIN_MSG_PASSWORD_WRONG)
                         .await;
@@ -3361,10 +3373,11 @@ impl Connection<'_> {
             }
             if let Some(totp) = self.require_2fa.as_ref() {
                 if let Ok(res) = totp.check_current(&tfa.code) {
-                    if res {
+                    if res && crate::device_lock::use_code(&tfa.code) {
                         self.update_failure(failure, true, 1);
                         self.require_2fa.take();
                         self.passed_2fa = true;
+                        crate::device_lock::own_session(self.lr.session_id, &self.lr.device_pk);
                         self.set_conn_audit_two_factor(ConnAuditTwoFactor::Totp);
                         if let Some(attempt) = self.trusted_device.as_mut() {
                             attempt.enroll = tfa.trust_this_device;
@@ -3380,6 +3393,8 @@ impl Connection<'_> {
                         );
                     } else {
                         self.update_failure(failure, false, 1);
+                        crate::device_lock::wrong_attempt(&self.lr.device_pk);
+                        crate::device_lock::record(&self.lr.my_name, "Wrong code", false);
                         self.send_login_error(crate::client::LOGIN_MSG_2FA_WRONG)
                             .await;
                     }

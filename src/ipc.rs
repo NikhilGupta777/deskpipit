@@ -519,7 +519,6 @@ pub enum Data {
         result: Result<Vec<u8>, String>,
     },
     CheckHwcodec,
-    #[cfg(feature = "flutter")]
     VideoConnCount(Option<usize>),
     // Although the key is not necessary, it is used to avoid hardcoding the key.
     WaylandScreencastRestoreToken((String, String)),
@@ -997,7 +996,6 @@ async fn handle(data: Data, stream: &mut Connection) {
             }
             _ => {}
         },
-        #[cfg(feature = "flutter")]
         Data::VideoConnCount(None) => {
             let n = crate::server::AUTHED_CONNS
                 .lock()
@@ -1075,7 +1073,11 @@ async fn handle(data: Data, stream: &mut Connection) {
                 } else if name == "temporary-password" {
                     password::update_temporary_password();
                 } else if name == "permanent-password" {
-                    if Config::is_disable_change_permanent_password() {
+                    if Config::is_disable_change_permanent_password()
+                        || !crate::device_lock::may_change_security(
+                            Config::has_permanent_password(),
+                        )
+                    {
                         log::warn!("Changing permanent password is disabled");
                         updated = false;
                     } else {
@@ -1133,6 +1135,19 @@ async fn handle(data: Data, stream: &mut Connection) {
                 allow_err!(stream.send(&Data::Options(Some(v))).await);
             }
             Some(value) => {
+                let old = Config::get_option("2fa");
+                if value.get("2fa").map_or("", |x| x.as_str()) != old
+                    && !crate::device_lock::may_change_security(!old.is_empty())
+                {
+                    allow_err!(
+                        stream
+                            .send(&Data::SecurityConfigError(
+                                "Administrator permission is needed to change this".to_owned()
+                            ))
+                            .await
+                    );
+                    return;
+                }
                 let _chk = CheckIfRestart::new();
                 let _nat = CheckTestNatType::new();
                 if let Some(v) = value.get("privacy-mode-impl-key") {
