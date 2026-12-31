@@ -10,6 +10,7 @@ package com.carriez.flutter_hbb
 import ffi.FFI
 
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -74,6 +75,7 @@ class MainActivity : FlutterActivity() {
     )
 
     private var pendingPicker: PendingPicker? = null
+    private var pendingUnlock: MethodChannel.Result? = null
     private val documentPicker by lazy { DocumentPicker(this) }
 
     private var isAudioStart = false
@@ -129,6 +131,11 @@ class MainActivity : FlutterActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_MYDESK_UNLOCK) {
+            pendingUnlock?.success(resultCode == Activity.RESULT_OK)
+            pendingUnlock = null
+            return
+        }
         if (documentPicker.onResult(requestCode, resultCode, data)) return
         if (requestCode == REQ_IMPORT_FILES) {
             val pending = pendingPicker as? PendingPicker.ImportFiles ?: return
@@ -247,6 +254,11 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Keeps the computer's screen out of screenshots, recordings and the recent apps list.
+        window.setFlags(
+            WindowManager.LayoutParams.FLAG_SECURE,
+            WindowManager.LayoutParams.FLAG_SECURE
+        )
         if (_rdClipboardManager == null) {
             _rdClipboardManager = RdClipboardManager(getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
             FFI.setClipboardManager(_rdClipboardManager!!)
@@ -290,6 +302,22 @@ class MainActivity : FlutterActivity() {
             if (documentPicker.handle(call, result)) return@setMethodCallHandler
             // make sure result will be invoked, otherwise flutter will await forever
             when (call.method) {
+                "mydesk_lock_available" -> {
+                    val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+                    result.success(keyguard.isDeviceSecure)
+                }
+                "mydesk_unlock" -> {
+                    val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+                    @Suppress("DEPRECATION")
+                    val intent = if (pendingUnlock != null) null else
+                        keyguard.createConfirmDeviceCredentialIntent("MyDesk", null)
+                    if (intent == null) {
+                        result.success(false)
+                    } else {
+                        pendingUnlock = result
+                        startActivityForResult(intent, REQ_MYDESK_UNLOCK)
+                    }
+                }
                 "init_service" -> {
                     Intent(activity, MainService::class.java).also {
                         bindService(it, serviceConnection, Context.BIND_AUTO_CREATE)

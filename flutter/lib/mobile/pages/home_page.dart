@@ -7,6 +7,8 @@ import '../../common.dart';
 import '../../common/widgets/chat_page.dart';
 import '../../models/platform_model.dart';
 import '../../models/state_model.dart';
+import '../../mydesk/computers_page.dart';
+import '../../mydesk/security_page.dart';
 import 'connection_page.dart';
 
 abstract class PageShape extends Widget {
@@ -47,6 +49,10 @@ class HomePageState extends State<HomePage> {
 
   void initPages() {
     _pages.clear();
+    if (isAndroid && bind.isOutgoingOnly()) {
+      _pages.addAll([ComputersPage(), SecurityPage()]);
+      return;
+    }
     if (!bind.isIncomingOnly()) {
       _pages.add(ConnectionPage(
         appBarActions: [],
@@ -74,11 +80,13 @@ class HomePageState extends State<HomePage> {
         },
         child: Scaffold(
           // backgroundColor: MyTheme.grayBg,
-          appBar: AppBar(
-            centerTitle: true,
-            title: appTitle(),
-            actions: _pages.elementAt(_selectedIndex).appBarActions,
-          ),
+          appBar: _pages.first is ComputersPage
+              ? null
+              : AppBar(
+                  centerTitle: true,
+                  title: appTitle(),
+                  actions: _pages.elementAt(_selectedIndex).appBarActions,
+                ),
           bottomNavigationBar: BottomNavigationBar(
             key: navigationBarKey,
             items: _pages
@@ -102,7 +110,7 @@ class HomePageState extends State<HomePage> {
               }
             }),
           ),
-          body: _pages.elementAt(_selectedIndex),
+          body: SafeArea(child: _pages.elementAt(_selectedIndex)),
         ));
   }
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_hbb/mydesk/session_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/shared_state.dart';
@@ -605,6 +606,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 
   Widget getBottomAppBar() {
     final ffiModel = Provider.of<FfiModel>(context);
+    if (isAndroid && !ffiModel.isPeerAndroid) return _sessionBar(ffiModel);
     return BottomAppBar(
       elevation: 10,
       color: MyTheme.accent,
@@ -706,6 +708,46 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
         ],
       ),
     );
+  }
+
+  Widget _sessionBar(FfiModel ffiModel) {
+    final canType = !ffiModel.viewOnly && ffiModel.keyboard;
+    void key(String name) => inputModel.inputKey(name);
+    return Obx(() => SessionBar(
+          onClose: () => clientClose(sessionId, gFFI),
+          onHide: ffiModel.waitForFirstImage.isTrue
+              ? null
+              : () => setState(() => _showBar = !_showBar),
+          keys: !canType
+              ? {}
+              : {
+                  'Esc': () => key('VK_ESCAPE'),
+                  'Tab': () => key('VK_TAB'),
+                  'Enter': () => key('VK_RETURN'),
+                  'Win': () => key('Meta'),
+                  'Del': () => key('VK_DELETE'),
+                  'Ctrl+Alt+Del': () =>
+                      bind.sessionCtrlAltDel(sessionId: sessionId),
+                  'Lock PC': () => bind.sessionLockScreen(sessionId: sessionId),
+                },
+          tools: [
+            if (canType)
+              SessionTool(
+                  ffiModel.touchMode ? 'Touch' : 'Mouse',
+                  ffiModel.touchMode ? Icons.touch_app : Icons.mouse,
+                  () => setState(() => _showGestureHelp = !_showGestureHelp),
+                  active: true),
+            if (canType) SessionTool('Keyboard', Icons.keyboard, openKeyboard),
+            SessionTool('Display', Icons.monitor, () {
+              setState(() => _showEdit = false);
+              showOptions(context, widget.id, gFFI.dialogManager);
+            }),
+            SessionTool('More', Icons.more_horiz, () {
+              setState(() => _showEdit = false);
+              showActions(widget.id);
+            }),
+          ],
+        ));
   }
 
   bool get showCursorPaint =>

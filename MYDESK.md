@@ -18,6 +18,7 @@ The code is in `src/device_lock.rs`. All sign-in paths pass `device_lock_gate` i
 - Approving a phone needs an administrator prompt on the computer, stays open 5 minutes and admits one phone.
 - Removing a phone ends its open session within about a second.
 - Terminal and camera are off until turned on. Tunnels, direct IP access and automatic updates are locked off.
+- The Android app opens only with the fingerprint or screen lock, at start and after 30 seconds away, and is kept out of screenshots and the recent apps list.
 - Clipboard sharing is off on the phone until turned on.
 
 ## What it cannot protect against
@@ -25,6 +26,11 @@ The code is in `src/device_lock.rs`. All sign-in paths pass `device_lock_gate` i
 - Someone with administrator rights on the computer already controls that computer and can change any program on it.
 - Someone holding an unlocked, approved phone still needs the password and the code. If both are saved on that phone, only the phone's lock protects them. Remove a lost phone from the list at once.
 - Updates are manual, so security fixes from RustDesk must be merged and built.
+
+## Tests
+
+`cargo test --lib device_lock` attacks the sign-in over a real local connection: no encryption, no key, an unknown phone, a copied public key, a recorded proof, a wrong password, a wrong code, and a phone removed while connected.
+`flutter test test/mydesk_screens_test.dart` covers the screens in `flutter/lib/mydesk` and the app lock.
 
 ## Build
 

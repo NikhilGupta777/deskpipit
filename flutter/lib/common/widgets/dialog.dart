@@ -5,6 +5,7 @@ import 'dart:io' show InternetAddress;
 import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_hbb/mydesk/code_cells.dart';
 import 'package:flutter_hbb/common/shared_state.dart';
 import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
 import 'package:flutter_hbb/consts.dart';
@@ -2414,7 +2415,14 @@ void enter2FaDialog(
         title: Text(translate('enter-2fa-title')),
         content: Column(
           children: [
-            codeField,
+            if (isMobile)
+              CodeCells(
+                controller: controller,
+                onChanged: () => submitReady.value = codeField.isReady,
+                onDone: submit,
+              )
+            else
+              codeField,
             if (bind.sessionGetEnableTrustedDevices(sessionId: sessionId))
               trustField,
           ],

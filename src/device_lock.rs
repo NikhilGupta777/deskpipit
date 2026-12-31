@@ -163,7 +163,16 @@ impl Approved {
     }
 }
 
+#[cfg(test)]
+lazy_static::lazy_static! {
+    static ref TEST_PATH: std::sync::Mutex<Option<PathBuf>> = Default::default();
+}
+
 fn path() -> ResultType<PathBuf> {
+    #[cfg(test)]
+    if let Some(path) = TEST_PATH.lock().unwrap().clone() {
+        return Ok(path);
+    }
     #[cfg(windows)]
     {
         // A copy run from Downloads has a folder that any program can write, so only the
@@ -481,5 +490,229 @@ mod tests {
         OVERWRITE_LOCAL_SETTINGS.write().unwrap().clear();
         HARD_SETTINGS.write().unwrap().clear();
         *hbb_common::config::APP_NAME.write().unwrap() = "RustDesk".to_owned();
+    }
+
+    /// Real sockets, the real handshake and the real sign-in code, attacked from the outside.
+    mod over_the_wire {
+        use super::*;
+        use base::message_proto::*;
+        use hbb_common::{
+            config::Config, protobuf::Message as _, sodiumoxide::crypto::sign as ed, tcp,
+            timeout, tokio, Stream,
+        };
+
+        const PASSWORD: &str = "Correct-Horse-9-Battery";
+
+        struct Caller {
+            stream: Stream,
+            hash: Hash,
+        }
+
+        async fn next(stream: &mut Stream) -> Option<Message> {
+            let bytes = timeout(5_000, stream.next()).await.ok()??.ok()?;
+            Message::parse_from_bytes(&bytes).ok()
+        }
+
+        async fn call(encrypted: bool) -> Caller {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let addr = listener.local_addr().unwrap();
+            tokio::spawn(async move {
+                let (socket, peer) = listener.accept().await.unwrap();
+                let server = crate::server::new();
+                let stream = Stream::from(socket, peer);
+                crate::server::create_tcp_connection(server, stream, peer, encrypted, Default::default())
+                    .await
+                    .ok();
+            });
+            let socket = tokio::net::TcpStream::connect(addr).await.unwrap();
+            let mut stream = Stream::from(socket, addr);
+            if encrypted {
+                let host = ed::PublicKey::from_slice(&Config::get_key_pair().1).unwrap();
+                let Some(message::Union::SignedId(si)) = next(&mut stream).await.unwrap().union
+                else {
+                    panic!("no identity")
+                };
+                let (_, pk, _, advertised) = crate::decode_id_pk_dtls(&si.id, &host).unwrap();
+                let (asymmetric_value, symmetric_value, key) = crate::create_symmetric_key_msg(pk);
+                let picked = tcp::kx_version_for(advertised);
+                let mut msg = Message::new();
+                msg.set_public_key(PublicKey {
+                    asymmetric_value: asymmetric_value.clone(),
+                    symmetric_value,
+                    kx_version: picked,
+                    ..Default::default()
+                });
+                stream.send(&msg).await.unwrap();
+                stream
+                    .set_negotiated_key(
+                        key,
+                        true,
+                        &tcp::KxTranscript {
+                            initiator_pk: &asymmetric_value,
+                            responder_pk: &pk,
+                            advertised,
+                            picked,
+                        },
+                    )
+                    .unwrap();
+            }
+            let Some(message::Union::Hash(hash)) = next(&mut stream).await.unwrap().union else {
+                panic!("no challenge")
+            };
+            Caller { stream, hash }
+        }
+
+        impl Caller {
+            /// Returns the computer's answer: an error text, "IN", or "CLOSED".
+            async fn login(&mut self, keys: Option<&(Vec<u8>, Vec<u8>)>, password: &str) -> String {
+                let challenge = self.hash.challenge.clone();
+                self.login_with(keys, password, &challenge).await
+            }
+
+            async fn login_with(
+                &mut self,
+                keys: Option<&(Vec<u8>, Vec<u8>)>,
+                password: &str,
+                signed: &str,
+            ) -> String {
+                let id = Config::get_id();
+                let salted = Sha256::new()
+                    .chain_update(password)
+                    .chain_update(&self.hash.salt)
+                    .finalize();
+                let hashed = Sha256::new()
+                    .chain_update(salted)
+                    .chain_update(&self.hash.challenge)
+                    .finalize();
+                let mut lr = LoginRequest {
+                    username: id.clone(),
+                    my_id: "111222333".into(),
+                    my_name: "Test phone".into(),
+                    my_platform: "Android".into(),
+                    version: crate::VERSION.into(),
+                    password: hashed.to_vec().into(),
+                    ..Default::default()
+                };
+                if let Some((pk, sk)) = keys {
+                    lr.device_pk = pk.clone().into();
+                    lr.device_proof = prove(signed, &id, sk, pk).unwrap_or_default().into();
+                }
+                let mut msg = Message::new();
+                msg.set_login_request(lr);
+                self.stream.send(&msg).await.ok();
+                self.answer().await
+            }
+
+            async fn code(&mut self, code: String) -> String {
+                let mut msg = Message::new();
+                msg.set_auth_2fa(Auth2FA {
+                    code,
+                    ..Default::default()
+                });
+                self.stream.send(&msg).await.ok();
+                self.answer().await
+            }
+
+            async fn answer(&mut self) -> String {
+                while let Some(msg) = next(&mut self.stream).await {
+                    match msg.union {
+                        Some(message::Union::LoginResponse(r)) => {
+                            return match r.union {
+                                Some(login_response::Union::Error(e)) => e,
+                                _ => "IN".into(),
+                            }
+                        }
+                        // Sent only after sign-in, so it must never be seen before.
+                        Some(message::Union::VideoFrame(_)) => return "IN".into(),
+                        _ => {}
+                    }
+                }
+                "CLOSED".into()
+            }
+        }
+
+        #[tokio::test]
+        async fn only_the_approved_phone_with_password_and_code_gets_in() {
+            hbb_common::sodiumoxide::init().unwrap();
+            let dir = std::env::temp_dir().join(format!("mydesk-{}", uuid::Uuid::new_v4()));
+            let file = dir.join("approved-phones.json");
+            *TEST_PATH.lock().unwrap() = Some(file.clone());
+            let old_2fa = Config::get_option("2fa");
+            Config::set_option("2fa".into(), "".into());
+            assert!(Config::set_permanent_password(PASSWORD));
+            Config::set_option("verification-method".into(), "use-permanent-password".into());
+
+            let mine = keys();
+            let thief = keys();
+            save_to(&file, &approved(&mine.0)).unwrap();
+
+            // The right phone, but Google Authenticator was never set up.
+            assert_eq!(call(true).await.login(Some(&mine), PASSWORD).await, ERR_NO_2FA);
+
+            let secret = crate::auth_2fa::TOTPInfo {
+                name: "test".into(),
+                secret: (0..20).collect(),
+                digits: 6,
+                created_at: 0,
+            }
+            .into_string()
+            .unwrap();
+            let totp = crate::auth_2fa::TOTPInfo::from_str(&secret).unwrap();
+            Config::set_option("2fa".into(), secret);
+
+            // Everything right, but without encryption.
+            assert_eq!(call(false).await.login(Some(&mine), PASSWORD).await, ERR_INSECURE);
+            // The right password from a phone without a key, then from an unknown phone.
+            assert_eq!(call(true).await.login(None, PASSWORD).await, ERR_NOT_APPROVED);
+            assert_eq!(call(true).await.login(Some(&thief), PASSWORD).await, ERR_NOT_APPROVED);
+            // The thief shows my public key but signs with his own.
+            let forged = (mine.0.clone(), thief.1.clone());
+            assert_eq!(call(true).await.login(Some(&forged), PASSWORD).await, ERR_NOT_APPROVED);
+            // A proof recorded from an earlier connection.
+            let earlier = call(true).await.hash.challenge;
+            assert_eq!(
+                call(true).await.login_with(Some(&mine), PASSWORD, &earlier).await,
+                ERR_NOT_APPROVED
+            );
+            // My phone, wrong password.
+            assert_eq!(
+                call(true).await.login(Some(&mine), "guess").await,
+                crate::client::LOGIN_MSG_PASSWORD_WRONG
+            );
+
+            // My phone and password: the code is asked, and a wrong one is refused.
+            let mut me = call(true).await;
+            assert_eq!(me.login(Some(&mine), PASSWORD).await, crate::client::REQUIRE_2FA);
+            let good = totp.generate_current().unwrap();
+            let bad = if good == "000000" { "000001" } else { "000000" };
+            assert_eq!(me.code(bad.into()).await, crate::client::LOGIN_MSG_2FA_WRONG);
+            // Asking to sign in again does not skip the code.
+            assert_eq!(me.login(Some(&mine), PASSWORD).await, crate::client::REQUIRE_2FA);
+            // Everything is right. This machine has no screen to share, which it can say only
+            // after it has let the phone in.
+            let last = me.code(totp.generate_current().unwrap()).await;
+            for refusal in [ERR_INSECURE, ERR_NOT_APPROVED, ERR_NO_2FA, "CLOSED"] {
+                assert_ne!(last, refusal);
+            }
+            assert_ne!(last, crate::client::LOGIN_MSG_2FA_WRONG);
+            println!("signed in, answer: {last}");
+            if std::env::var("DISPLAY").is_ok() {
+                assert_eq!(last, "IN");
+            }
+
+            // Removed while connected: the session ends without any help from the phone.
+            save_to(&file, &Approved::default()).unwrap();
+            let started = std::time::Instant::now();
+            while next(&mut me.stream).await.is_some() {
+                assert!(started.elapsed().as_secs() < 10, "still connected");
+            }
+            assert_eq!(call(true).await.login(Some(&mine), PASSWORD).await, ERR_NOT_APPROVED);
+
+            *TEST_PATH.lock().unwrap() = None;
+            Config::set_option("2fa".into(), old_2fa);
+            Config::set_option("verification-method".into(), "".into());
+            Config::set_permanent_password("");
+            std::fs::remove_dir_all(dir).ok();
+        }
     }
 }
