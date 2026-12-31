@@ -1,4 +1,3 @@
-#[cfg(windows)]
 fn build_windows() {
     let file = "src/platform/windows.cc";
     let file2 = "src/platform/windows_delete_test_cert.cc";
@@ -7,7 +6,17 @@ fn build_windows() {
         build.cpp(true).std("c++17").define("RUSTDESK_SCITER", None);
         println!("cargo:rerun-if-changed=flutter/windows/runner/service_control.h");
     }
-    build.file(file).file(file2).compile("windows");
+    build.file(file).file(file2);
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("gnu") {
+        build.define("UNICODE", None).define("_UNICODE", None)
+            .define("STRSAFE_NO_DEPRECATE", None);
+        build
+            .flag("-fpermissive")
+            .flag("-Wno-narrowing")
+            .flag("-include")
+            .flag("src/platform/mingw_compat.h");
+    }
+    build.compile("windows");
     println!("cargo:rustc-link-lib=WtsApi32");
     println!("cargo:rerun-if-changed={}", file);
     println!("cargo:rerun-if-changed={}", file2);
@@ -95,8 +104,10 @@ fn main() {
     install_android_deps();
     #[cfg(all(windows, feature = "inline"))]
     build_manifest();
-    #[cfg(windows)]
-    build_windows();
+    // The target, not the machine this runs on: MyDesk is also cross-compiled from Linux.
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        build_windows();
+    }
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap();
     if target_os == "macos" {
         #[cfg(target_os = "macos")]

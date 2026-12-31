@@ -29,6 +29,10 @@ remote = open('src/ui/remote.html').read() \
 chatbox = open('src/ui/chatbox.html').read()
 install = open('src/ui/install.html').read().replace('include "install.tis";', open('src/ui/install.tis').read())
 
+host = open('src/ui/host.html').read() \
+    .replace('@import url(host.css);', open('src/ui/host.css').read()) \
+    .replace('include "host.tis";', open('src/ui/host.tis').read())
+
 cm = open('src/ui/cm.html').read() \
     .replace('@import url(cm.css);', open('src/ui/cm.css').read()) \
     .replace('include "cm.tis";', open('src/ui/cm.tis').read())
@@ -48,6 +52,7 @@ with open('src/ui/inline.rs', 'wt') as fh:
     fh.write('const _REMOTE: ' + compress(strip(remote)) + ';\n')
     fh.write('const _CHATBOX: ' + compress(strip(chatbox)) + ';\n')
     fh.write('const _INSTALL: ' + compress(strip(install)) + ';\n')
+    fh.write('const _HOST: ' + compress(strip(host)) + ';\n')
     fh.write('const _CONNECTION_MANAGER: ' + compress(strip(cm)) + ';\n')
     fh.write('''
 fn get(data: &[u8]) -> String {
@@ -74,6 +79,10 @@ pub fn get_install() -> String {
 #[inline]
 pub fn get_chatbox() -> String {
     replace(&_CHATBOX[..])
+}
+#[inline]
+pub fn get_host() -> String {
+    replace(&_HOST[..])
 }
 #[inline]
 pub fn get_cm() -> String {

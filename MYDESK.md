@@ -32,6 +32,11 @@ The code is in `src/device_lock.rs`. All sign-in paths pass `device_lock_gate` i
 `cargo test --lib device_lock` attacks the sign-in over a real local connection: no encryption, no key, an unknown phone, a copied public key, a recorded proof, a wrong password, a wrong code, and a phone removed while connected.
 `flutter test test/mydesk_screens_test.dart` covers the screens in `flutter/lib/mydesk` and the app lock.
 
+## Build here or on GitHub
+
+`res/mingw/README.md` builds the Windows setup on Linux with the window in `src/ui/host.*`.
+The GitHub workflow builds the Flutter version of the same window on Windows.
+
 ## Build
 
 Actions > Build MyDesk installers > Run workflow. The files appear under Releases.

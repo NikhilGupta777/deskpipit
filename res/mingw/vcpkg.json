@@ -1,0 +1,1 @@
+{"dependencies": ["aom", "opus", "libvpx", "libyuv", "libjpeg-turbo"]}

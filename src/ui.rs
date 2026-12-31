@@ -107,7 +107,11 @@ pub fn start(args: &mut [String]) {
         crate::common::check_software_update();
         frame.event_handler(UI {});
         frame.sciter_handler(UIHostHandler {});
-        page = "index.html";
+        page = if hbb_common::config::is_incoming_only() {
+            "host.html"
+        } else {
+            "index.html"
+        };
         // Start pulse audio local server.
         #[cfg(target_os = "linux")]
         std::thread::spawn(crate::ipc::start_pa);
@@ -168,6 +172,8 @@ pub fn start(args: &mut [String]) {
     {
         let html = if page == "index.html" {
             inline::get_index()
+        } else if page == "host.html" {
+            inline::get_host()
         } else if page == "cm.html" {
             inline::get_cm()
         } else if page == "install.html" {
@@ -687,6 +693,24 @@ impl UI {
         has_valid_2fa()
     }
 
+    fn approved_phones(&self) -> String {
+        crate::device_lock::summary()
+    }
+
+    /// Runs one of `device_lock::command`'s changes behind the administrator prompt.
+    fn phone_admin(&self, args: String) -> bool {
+        #[cfg(windows)]
+        return crate::platform::elevate(&args).unwrap_or(false);
+        #[cfg(not(windows))]
+        {
+            let args: Vec<String> = args.split_whitespace().map(str::to_owned).collect();
+            if let Some(text) = crate::device_lock::command(&args) {
+                log::info!("{text}");
+            }
+            true
+        }
+    }
+
     fn generate2fa(&self) -> String {
         generate2fa()
     }
@@ -700,7 +724,7 @@ impl UI {
     }
 
     fn generate_2fa_img_src(&self, data: String) -> String {
-        let v = qrcode_generator::to_png_to_vec(data, qrcode_generator::QrCodeEcc::Low, 128)
+        let v = qrcode_generator::to_png_to_vec(data, qrcode_generator::QrCodeEcc::Low, 640)
             .unwrap_or_default();
         let s = hbb_common::sodiumoxide::base64::encode(
             v,
@@ -827,6 +851,8 @@ impl sciter::EventHandler for UI {
         fn get_login_device_info();
         fn support_remove_wallpaper();
         fn has_valid_2fa();
+        fn approved_phones();
+        fn phone_admin(String);
         fn generate2fa();
         fn generate_2fa_img_src(String);
         fn verify2fa(String);

@@ -1,0 +1,196 @@
+// The window on the computer. It never opens a connection; it only shows and manages who may.
+var page = "home";
+var error = "";
+var qr = "";
+var state = "";
+
+function self.ready() {
+    centerize(scaleIt(440), scaleIt(690));
+    view.windowMinSize = (scaleIt(400), scaleIt(480));
+    draw();
+    self.timer(1s, function() {
+        // Typing is never interrupted: only the first page refreshes by itself.
+        if (page == "home" && read() != state) draw();
+        return true;
+    });
+}
+
+function prettyId(id) {
+    var s = "" + (id || "");
+    if (!s) return "...";
+    var out = "";
+    for (var i = 0; i < s.length; i++) {
+        if (i > 0 && (s.length - i) % 3 == 0) out += " ";
+        out += s.substr(i, 1);
+    }
+    return out;
+}
+
+var info = {};
+function read() {
+    var list = { phones: [], left: 0 };
+    try { list = JSON.parse(handler.approved_phones()); } catch (e) {}
+    info = {
+        id: handler.get_id(),
+        online: handler.get_connect_status()[0] == 1,
+        installed: handler.is_installed(),
+        stopped: handler.get_option("stop-service") == "Y",
+        password: handler.is_permanent_password_set(),
+        code: handler.has_valid_2fa(),
+        phones: list.phones,
+        left: list.left
+    };
+    return JSON.stringify(info);
+}
+
+function row(name, note, side, last = false) {
+    return <div class={last ? "row last" : "row"}>
+        <div .what><div .name>{name}</div><div .muted>{note}</div></div>
+        <div .side>{side}</div>
+    </div>;
+}
+
+function home() {
+    var i = info;
+    var ready = i.installed && !i.stopped && i.password && i.code;
+    var title = !ready ? "Finish setting up" : i.phones.length ? "This PC is ready" : "Approve your phone";
+    var phones = [];
+    for (var (n, p) in i.phones) {
+        phones.push(row(p.name || "Android", p.code,
+            <button .b .bad .remove code={p.code}>Remove</button>, n == i.phones.length - 1));
+    }
+    if (!phones.length) phones.push(row("None yet", "No phone can control this PC", "", true));
+    var secs = i.left % 60;
+    return <div>
+        <div .title>{title}</div>
+        <div .idcard>
+            <div .label>Computer ID</div>
+            <div .digits .mono>{prettyId(i.id)}</div>
+            <div .label><span class={i.online ? "dot on" : "dot"}></span>{i.online ? "Connected to the server" : "Connecting to the server"}</div>
+        </div>
+        <div .card>
+            {i.installed ? [] : row("Install MyDesk", "Phones can connect only after this", <button .b #install>Install</button>)}
+            {i.installed && i.stopped ? row("MyDesk is stopped", "No phone can connect", <button .b #start>Start</button>) : []}
+            {row("Password", i.password ? "Set" : "Choose a long one that you use nowhere else",
+                i.password ? <button .b .soft #password>Change</button> : <button .b #password>Set</button>)}
+            {row("Google Authenticator", i.code ? "A code is asked at every new sign-in" : "Phone access stays off until this is on",
+                i.code ? <span .on>On</span> : <button .b #code>Set up</button>)}
+            {row("What phones may do", "Files, sound, terminal and more", <button .b .soft #allow>Change</button>, true)}
+        </div>
+        <div .head>Approved phones</div>
+        <div .card>{phones}</div>
+        {i.left > 0
+            ? <div .note>Connect from the new phone now. Closes in {(i.left / 60).toInteger()}:{(secs < 10 ? "0" : "") + secs}.</div>
+            : <div .foot>
+                {ready ? <button .b .wide #pair>Approve a phone</button>
+                    : <button .b .wide disabled>Approve a phone</button>}
+                {i.phones.length ? <button .b .bad .wide #block>Block all</button> : []}
+              </div>}
+        <div .error>{error}</div>
+    </div>;
+}
+
+function passwordPage() {
+    return <div>
+        <div .title>Set the password</div>
+        <div .panel>
+            <p>Use at least 12 characters, with capital and small letters and a number.</p>
+            <label>New password</label><input|password .field #p0 />
+            <label>Type it again</label><input|password .field #p1 />
+        </div>
+        <div .foot><button .b .soft .wide .back>Cancel</button><button .b .wide #savepassword>Save password</button></div>
+        <div .error>{error}</div>
+    </div>;
+}
+
+function codePage() {
+    return <div>
+        <div .title>Google Authenticator</div>
+        <div .panel>
+            <p>1. Open Google Authenticator and tap the plus button.<br/>2. Scan this code.<br/>3. Type the 6 digits it shows.</p>
+            <img .qr src={qr} />
+            <label>6-digit code</label><input|text .field .mono #digits maxlength="6" filter="0~9" />
+        </div>
+        <div .foot><button .b .soft .wide .back>Cancel</button><button .b .wide #savecode>Turn on</button></div>
+        <div .error>{error}</div>
+    </div>;
+}
+
+const RIGHTS = [
+    ["enable-keyboard", "Control mouse and keyboard"],
+    ["enable-file-transfer", "Copy files both ways"],
+    ["enable-clipboard", "Share the clipboard"],
+    ["enable-audio", "Hear this PC"],
+    ["enable-remote-restart", "Restart this PC"],
+    ["enable-terminal", "Open the terminal"],
+    ["enable-camera", "See the camera"]
+];
+function rightsPage() {
+    var items = RIGHTS.map(function(r) {
+        var on = r[0] == "enable-terminal" || r[0] == "enable-camera"
+            ? handler.get_option(r[0]) == "Y" : handler.get_option(r[0]) != "N";
+        // An attribute that is present counts as on, whatever its value, so it is set only when on.
+        return on ? <button|checkbox .right key={r[0]} checked>{r[1]}</button>
+            : <button|checkbox .right key={r[0]}>{r[1]}</button>;
+    });
+    return <div>
+        <div .title>What phones may do</div>
+        <div .panel .opts>{items}</div>
+        <div .foot><button .b .soft .wide .back>Cancel</button><button .b .wide #saverights>Save</button></div>
+        <div .error>{error}</div>
+    </div>;
+}
+
+function draw() {
+    if (page == "home") state = read();
+    $(body).content(page == "password" ? passwordPage() : page == "code" ? codePage()
+        : page == "rights" ? rightsPage() : home());
+}
+function go(to, message = "") { page = to; error = message; draw(); }
+function fail(message) { error = message; $(.error).text = message; }
+
+function admin(args) {
+    // Windows asks the person at this computer; without a yes nothing changes.
+    go("home", handler.phone_admin(args) ? "" : "Administrator permission was not given, so nothing changed.");
+}
+
+event click $(#install) { handler.install_me("startmenu desktopicon ", ""); }
+event click $(#start) { handler.set_option("stop-service", ""); }
+event click $(#password) { go("password"); $(#p0).state.focus = true; }
+event click $(#allow) { go("rights"); }
+event click $(#pair) { admin("--pair-phone"); }
+event click $(#block) { admin("--block-all-phones"); }
+event click $(button.remove) (evt, me) { admin("--remove-phone " + me.attributes["code"]); }
+event click $(button.back) { go("home"); }
+
+event click $(#code) {
+    var made = handler.generate2fa();
+    if (!made) return go("home", "MyDesk is still starting. Try again in a moment.");
+    qr = handler.generate_2fa_img_src(made);
+    go("code");
+    $(#digits).state.focus = true;
+}
+event click $(#savecode) {
+    if (!handler.verify2fa(("" + ($(#digits).value || "")).trim()))
+        return fail("That code is not right. Wait for the next one and try again.");
+    go("home");
+}
+event click $(#savepassword) {
+    var a = ("" + ($(#p0).value || "")).trim();
+    if (a.length < 12 || !a.match(/[A-Z]/) || !a.match(/[a-z]/) || !a.match(/[0-9]/))
+        return fail("Use 12 or more characters, with A-Z, a-z and 0-9.");
+    if (a != ("" + ($(#p1).value || "")).trim()) return fail("The two passwords are not the same.");
+    handler.set_permanent_password(a);
+    go("home");
+}
+event click $(#saverights) {
+    for (var el in $$(button.right)) handler.set_option(el.attributes["key"], el.state.checked ? "Y" : "N");
+    go("home");
+}
+event keydown (evt) {
+    if (isEnterKey(evt)) {
+        var b = $(#savecode) || $(#savepassword);
+        if (b) { b.sendEvent("click"); return true; }
+    }
+}
+view << event statechange { if (view.state == View.WINDOW_SHOWN && page == "home") draw(); }

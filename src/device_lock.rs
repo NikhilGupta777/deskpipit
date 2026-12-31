@@ -214,6 +214,23 @@ pub fn load() -> Approved {
     path().map(|p| load_from(&p)).unwrap_or_default()
 }
 
+/// For the window: names, codes and the seconds left for pairing. No keys.
+pub fn summary() -> String {
+    let list = load();
+    let phones: Vec<_> = list
+        .phones
+        .iter()
+        .map(|p| serde_json::json!({ "name": p.name, "code": p.code }))
+        .collect();
+    let now = get_time();
+    let left = if list.pairing_open(now) {
+        (list.pairing_until - now) / 1000
+    } else {
+        0
+    };
+    serde_json::json!({ "phones": phones, "left": left }).to_string()
+}
+
 lazy_static::lazy_static! {
     static ref ENROL: std::sync::Mutex<()> = Default::default();
 }
