@@ -310,7 +310,7 @@ impl OidcSession {
                     if !session.is_current_auth_attempt(auth_attempt) {
                         return;
                     }
-                    if auth_body.r#type == "access_token" {
+                    if auth_body.r#type == "access_token" && !auth_body.access_token.is_empty() {
                         if remember_me {
                             LocalConfig::set_option(
                                 "access_token".to_owned(),

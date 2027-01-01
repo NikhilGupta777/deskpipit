@@ -1,8 +1,15 @@
 # Changelog
 
+## Unreleased • DeskPipit
+
+- Adopt the DeskPipit name for project pages, documentation and visible app labels. Preserve existing device and service identifiers.
+- Add public account guidance, safer sign-in error handling, Android screen lock checks and Windows approval feedback.
+- Add private server configuration checks, constrained Docker port bindings and a manual build workflow with private artifacts.
+- Add illustrated setup videos and guides in English and Hindi.
+
 ## 1.5.5-mydesk.1
 
-First public version, based on RustDesk 1.5.5.
+Original test version, based on RustDesk 1.5.5.
 
 - Phones are approved by their own key, for 5 minutes at a time, by an administrator at the computer.
 - Google Authenticator is required and each code works once.

@@ -1,5 +1,7 @@
 # Build and test
 
+The public name is DeskPipit. Keep the existing MYDESK_* environment variables and the internal MyDesk executable name for compatibility. See [the handoff](HANDOFF.md).
+
 ## Tests
 
 ```
@@ -15,14 +17,14 @@ The Flutter tests need the generated bridge first; the commands are in `.github/
 
 ## Windows
 
-[res/mingw/README.md](../res/mingw/README.md) builds the setup file on Linux. The released file is made this way.
+[res/mingw/README.md](../res/mingw/README.md) builds the setup file on Linux. The original test file used this path. The GitHub workflow uses Flutter for Windows.
 
 ## Android
 
 Install Android NDK r28c, Flutter 3.24.5 and `cargo-ndk` 3.1.2, build the vcpkg libraries for `arm64-android`, then:
 
 ```
-cargo ndk --platform 21 --target aarch64-linux-android build --locked --release --lib --features flutter,hwcodec
+cargo ndk --platform 23 --target aarch64-linux-android build --locked --release --lib --features flutter,hwcodec
 ```
 
 Copy `target/aarch64-linux-android/release/liblibrustdesk.so` to
@@ -37,10 +39,10 @@ it by itself. If you give out a changed version, its link must lead to the chang
 
 ## GitHub
 
-Actions, **Build MyDesk installers**, Run workflow. This builds the Android app and the Flutter version of the Windows
+Actions, **Build DeskPipit installers**, Run workflow. This builds the Android app and the Flutter version of the Windows
 program and has not been run yet, so expect to fix something the first time.
 
-For a lasting Android signature add the secrets `ANDROID_SIGNING_KEY` (the `.jks` file in base64), `ANDROID_ALIAS`,
+The revised workflow requires both private-server variables from [SERVER.md](SERVER.md). It saves Actions artifacts without publishing a release. Windows builds are unsigned. To produce an Android artifact add the secrets `ANDROID_SIGNING_KEY` (the `.jks` file in base64), `ANDROID_ALIAS`,
 `ANDROID_KEY_STORE_PASSWORD` and `ANDROID_KEY_PASSWORD`.
 
 ## Commands on the computer, as administrator

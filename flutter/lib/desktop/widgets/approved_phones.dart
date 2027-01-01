@@ -16,9 +16,12 @@ class ApprovedPhoneList {
 
   static const empty = ApprovedPhoneList([], 0);
 
-  static ApprovedPhoneList parse(String text) {
+  static ApprovedPhoneList parse(String text, {bool strict = false}) {
     try {
       final data = jsonDecode(text) as Map<String, dynamic>;
+      if (strict && (data['phones'] is! List || data['pairing_until'] is! int)) {
+        throw const FormatException('Incomplete approval data');
+      }
       final phones = (data['phones'] as List? ?? [])
           .cast<Map<String, dynamic>>()
           .map((p) =>
@@ -26,13 +29,15 @@ class ApprovedPhoneList {
           .toList();
       return ApprovedPhoneList(phones, data['pairing_until'] as int? ?? 0);
     } catch (_) {
+      if (strict) throw const FormatException('Invalid approval data');
       return empty;
     }
   }
 
   int secondsLeft(DateTime now) {
-    final left = (pairingUntil - now.millisecondsSinceEpoch) ~/ 1000;
-    return left < 0 ? 0 : left;
+    final ms = pairingUntil - now.millisecondsSinceEpoch;
+    if (ms <= 0 || ms > 300000) return 0;
+    return (ms + 999) ~/ 1000;
   }
 }
 
@@ -56,6 +61,7 @@ class ApprovedPhoneStore {
 
   /// Returns an error to show, or an empty string.
   static Future<String> run(List<String> args) async {
+    if (args.isEmpty) return 'No action selected.';
     final exe = Platform.resolvedExecutable;
     try {
       final ProcessResult result;
@@ -67,15 +73,32 @@ class ApprovedPhoneStore {
           '-WindowStyle',
           'Hidden',
           '-Command',
-          'Start-Process -Verb RunAs -Wait -FilePath ${quote(exe)} '
+          'Start-Process -ErrorAction Stop -Verb RunAs -Wait -FilePath ${quote(exe)} '
               '-ArgumentList ${args.map(quote).join(',')}',
         ]);
       } else {
         result = await Process.run('pkexec', [exe, ...args]);
       }
-      return result.exitCode == 0
-          ? ''
-          : 'Administrator permission was not given, so nothing changed.';
+      if (result.exitCode != 0) {
+        return 'Administrator action failed. Check the approved phones list.';
+      }
+      // Starting an elevated process does not prove the service saved the change.
+      final saved = ApprovedPhoneList.parse(await file.readAsString(), strict: true);
+      if (args.first == '--pair-phone' && saved.secondsLeft(DateTime.now()) == 0) {
+        return 'Pairing did not open. Check the installed app and the five-phone limit.';
+      }
+      if (args.first == '--remove-phone' && saved.phones.any((p) => p.code == args.last)) {
+        return 'The phone is still approved. Try again from the installed app.';
+      }
+      if (args.first == '--block-all-phones' &&
+          (saved.phones.isNotEmpty || saved.pairingUntil != 0)) {
+        return 'Blocking failed. Check the approved phones list.';
+      }
+      return '';
+    } on FileSystemException {
+      return 'Could not verify the change. Check the installed app and permissions.';
+    } on FormatException {
+      return 'Could not verify the change. The approval file is unreadable.';
     } on ProcessException catch (e) {
       return e.message;
     }

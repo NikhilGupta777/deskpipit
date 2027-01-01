@@ -440,37 +440,15 @@ impl Client {
         if hbb_common::is_ip_str(peer) || hbb_common::is_domain_port_str(peer) {
             bail!(crate::device_lock::ERR_INSECURE);
         }
-        // to-do: remember the port for each peer, so that we can retry easier
-        if hbb_common::is_ip_str(peer) {
-            return Ok((
-                (
-                    connect_tcp_local(check_port(peer, RELAY_PORT + 1), None, CONNECT_TIMEOUT)
-                        .await?,
-                    true,
-                    None,
-                    None,
-                    "TCP",
-                ),
-                (0, "".to_owned()),
-                false,
-            ));
-        }
-        // Allow connect to {domain}:{port}
-        if hbb_common::is_domain_port_str(peer) {
-            return Ok((
-                (
-                    connect_tcp_local(peer, None, CONNECT_TIMEOUT).await?,
-                    true,
-                    None,
-                    None,
-                    "TCP",
-                ),
-                (0, "".to_owned()),
-                false,
-            ));
-        }
-
         let other_server = interface.get_lch().read().unwrap().other_server.clone();
+        let token = if crate::device_lock::pinned_server().is_some() {
+            if other_server.is_some() {
+                bail!(crate::device_lock::ERR_INSECURE);
+            }
+            ""
+        } else {
+            token
+        };
         let (peer, other_server, key, token) = if let Some((a, b, c)) = other_server.as_ref() {
             (a.as_ref(), b.as_ref(), c.as_ref(), "")
         } else {

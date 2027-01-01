@@ -1,7 +1,7 @@
-MyDesk
+DeskPipit
 
-MyDesk is a modified version of RustDesk 1.5.5 (https://github.com/rustdesk/rustdesk),
-copyright Purslane Tech Pte. Ltd. and contributors. It was changed in December 2026;
+DeskPipit is a modified version of RustDesk 1.5.5 (https://github.com/rustdesk/rustdesk),
+copyright Purslane Tech Pte. Ltd. and contributors. The original MyDesk fork was changed in December 2026 and renamed DeskPipit in January 2027.
 CHANGELOG.md lists the changes. It is not made or endorsed by the RustDesk team.
 
 Both are under the GNU Affero General Public License v3. See LICENCE. There is no

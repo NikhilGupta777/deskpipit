@@ -134,14 +134,14 @@ class _AppLockState extends State<AppLock> with WidgetsBindingObserver {
                             ),
                           ),
                           const SizedBox(height: 24),
-                          Text('MyDesk is locked',
+                          Text('DeskPipit is locked',
                               style: c.text(28, FontWeight.w600)),
                           const SizedBox(height: 8),
                           Semantics(
                             liveRegion: true,
                             child: Text(
                                 _refused
-                                    ? 'Not unlocked. Try again with your fingerprint or screen lock.'
+                                    ? 'Set a screen lock in Android settings if needed, then tap Unlock and confirm your identity.'
                                     : 'Use your fingerprint or screen lock to reach your computers.',
                                 style: c.text(16, FontWeight.w400, c.muted)),
                           ),

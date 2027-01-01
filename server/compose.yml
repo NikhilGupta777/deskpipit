@@ -1,14 +1,29 @@
-# Private MyDesk server. "-k _" refuses every client that does not have this server's key.
+# Bind only to a dedicated private IPv4 address routed through Cloudflare One.
+x-server: &server
+  image: rustdesk/rustdesk-server:1.1.16@sha256:8ecdab65deb7c84652a626380e31d11a8f1fbafd97916d57f95c20628f943c00
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
 services:
   hbbs:
-    image: rustdesk/rustdesk-server:latest
-    command: hbbs -k _
+    <<: *server
+    command: ["hbbs", "-k", "_", "-r", "${MYDESK_BIND_IP:?Set private IPv4}:21117"]
+    environment:
+      ALWAYS_USE_RELAY: "Y"
     volumes: ["./data:/root"]
-    network_mode: host
-    restart: unless-stopped
+    ports:
+      - "${MYDESK_BIND_IP:?Set private IPv4}:21115:21115/tcp"
+      - "${MYDESK_BIND_IP:?Set private IPv4}:21116:21116/tcp"
+      - "${MYDESK_BIND_IP:?Set private IPv4}:21116:21116/udp"
   hbbr:
-    image: rustdesk/rustdesk-server:latest
-    command: hbbr -k _
-    volumes: ["./data:/root"]
-    network_mode: host
-    restart: unless-stopped
+    <<: *server
+    command: ["hbbr", "-k", "_"]
+    depends_on: [hbbs]
+    volumes: ["./data:/root:ro"]
+    ports:
+      - "${MYDESK_BIND_IP:?Set private IPv4}:21117:21117/tcp"

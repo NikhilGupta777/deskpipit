@@ -55,8 +55,10 @@ class _HostPageState extends State<HostPage> {
     try {
       final status = jsonDecode(await bind.mainGetConnectStatus());
       online = status['status_num'] == 1;
+      if (!mounted) return;
       stateGlobal.videoConnCount.value = status['video_conn_count'] as int;
     } catch (_) {}
+    if (!mounted) return;
     stateGlobal.svcStatus.value = online ? SvcStatus.ready : SvcStatus.notReady;
     final stopped = await mainGetBoolOption(kOptionStopService);
     if (!mounted) return;
@@ -74,6 +76,7 @@ class _HostPageState extends State<HostPage> {
 
   Future<void> _admin(List<String> args) async {
     _error = await ApprovedPhoneStore.run(args);
+    if (!mounted) return;
     await _load();
   }
 

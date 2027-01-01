@@ -29,11 +29,11 @@
         android:fullBackupContent="false"
         android:name=".MainApplication"
         android:icon="@mipmap/ic_launcher"
-        android:label="MyDesk"
+        android:label="DeskPipit"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true">
 
-        <!-- MyDesk: BootReceiver and InputService are not declared. Without the accessibility service
+        <!-- DeskPipit: BootReceiver and InputService are not declared. Without the accessibility service
              nothing can operate this phone, whatever the app is told to do. -->
 
         <activity

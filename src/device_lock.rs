@@ -20,6 +20,10 @@ use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
 pub const APP_NAME: &str = "MyDesk";
+
+pub fn pinned_server() -> Option<&'static str> {
+    option_env!("MYDESK_SERVER").filter(|host| !host.is_empty())
+}
 const DOMAIN: &[u8] = b"mydesk-device-proof-v1";
 const PAIRING_MS: i64 = 5 * 60 * 1000;
 const MAX_PHONES: usize = 5;
@@ -191,7 +195,7 @@ fn clean(name: &str) -> String {
 }
 
 fn window_open(until: i64, now: i64) -> bool {
-    until > now && until - now <= PAIRING_MS
+    until > now && until.saturating_sub(now) <= PAIRING_MS
 }
 
 fn path() -> ResultType<PathBuf> {
@@ -250,7 +254,7 @@ pub fn summary() -> String {
         .collect();
     let now = get_time();
     let left = if list.pairing_open(now) {
-        (list.pairing_until - now) / 1000
+        (list.pairing_until - now + 999) / 1000
     } else {
         0
     };
@@ -385,7 +389,7 @@ pub fn use_code(code: &str) -> bool {
 }
 
 fn use_code_at(used: &mut Vec<(String, i64)>, code: &str, now: i64) -> bool {
-    used.retain(|(_, at)| (now - at).abs() < CODE_LIFE_MS);
+    used.retain(|(_, at)| now.abs_diff(*at) < CODE_LIFE_MS as u64);
     if used.iter().any(|(c, _)| c == code) {
         return false;
     }
@@ -398,7 +402,7 @@ fn use_code_at(used: &mut Vec<(String, i64)>, code: &str, now: i64) -> bool {
 /// running as the user cannot quietly swap them for its own.
 pub fn may_change_security(already_set: bool) -> bool {
     !already_set
-        || path().map_or(true, |p| {
+        || path().map_or(false, |p| {
             window_open(load_from(&p).security_until, get_time())
         })
 }
@@ -530,6 +534,15 @@ pub fn apply_policy() {
             locked.push((key, value));
         }
     }
+    if pinned_server().is_some() {
+        // The OSS server has no web account API. Suppress public account refresh
+        // and prevent saved public credentials from crossing the server boundary.
+        HARD_SETTINGS.write().unwrap().insert("disable-account".into(), "Y".into());
+        let mut builtin = BUILTIN_SETTINGS.write().unwrap();
+        builtin.insert(keys::OPTION_REGISTER_DEVICE.into(), "N".into());
+        builtin.insert("hide-server-settings".into(), "Y".into());
+        locked.push(("api-server", ""));
+    }
     let mut overwrite = OVERWRITE_SETTINGS.write().unwrap();
     for (k, v) in locked {
         overwrite.insert(k.to_owned(), v.to_owned());
@@ -538,7 +551,11 @@ pub fn apply_policy() {
 
     // Off until the owner turns them on.
     let mut defaults = DEFAULT_SETTINGS.write().unwrap();
-    for k in ["enable-terminal", "enable-camera"] {
+    for k in [
+        "enable-terminal", "enable-camera", "enable-file-transfer",
+        "enable-clipboard", "enable-remote-restart", "enable-audio",
+        "enable-remote-printer", "enable-block-input", "enable-privacy-mode",
+    ] {
         defaults.insert(k.to_owned(), "N".to_owned());
     }
     // A phone left connected and idle is signed out.
@@ -726,8 +743,15 @@ mod tests {
 
     #[test]
     fn policy_cannot_be_overridden_by_saved_options() {
+        let old_builtin = BUILTIN_SETTINGS.read().unwrap().clone();
         apply_policy();
         assert!(hbb_common::config::is_incoming_only());
+        if pinned_server().is_some() {
+            assert!(is_disable_account());
+            assert!(Config::no_register_device());
+            assert!(crate::get_api_server(String::new(), String::new()).is_empty());
+        }
+        *BUILTIN_SETTINGS.write().unwrap() = old_builtin;
         let get = hbb_common::config::Config::get_option;
         assert_eq!(get("approve-mode"), "password");
         assert_eq!(get("enable-trusted-devices"), "N");

@@ -226,7 +226,7 @@ class _OidcAuthController {
     try {
       await bind.mainAccountAuthCancel();
     } catch (error, stackTrace) {
-      debugPrint('Failed to cancel account authentication $error');
+      debugPrint('Failed to cancel account authentication (${error.runtimeType})');
       debugPrintStack(stackTrace: stackTrace);
     }
   }
@@ -368,7 +368,7 @@ class _WidgetOPState extends State<WidgetOP> {
     Object error,
     String operation,
   ) async {
-    debugPrint('Failed to $operation $error');
+    debugPrint('Failed to $operation (${error.runtimeType})');
     if (!_isCurrentAuthAttempt(authAttempt)) {
       return;
     }
@@ -380,7 +380,7 @@ class _WidgetOPState extends State<WidgetOP> {
         return;
       }
     } catch (cancelError, stackTrace) {
-      debugPrint('Failed to cancel account authentication $cancelError');
+      debugPrint('Failed to cancel account authentication (${cancelError.runtimeType})');
       debugPrintStack(stackTrace: stackTrace);
       return;
     }
@@ -722,7 +722,8 @@ Future<bool?> _openLoginDialogOnce() async {
 
 Future<bool?> _openLoginDialog() async {
   final hideAccountPasswordLogin =
-      bind.mainGetBuildinOption(key: kOptionHideAccountPasswordLogin) == 'Y';
+      bind.mainGetBuildinOption(key: kOptionHideAccountPasswordLogin) == 'Y' ||
+      (isAndroid && await bind.mainIsUsingPublicServer());
   var username =
       TextEditingController(text: UserModel.getLocalUserInfo()?['name'] ?? '');
   var password = TextEditingController();
@@ -749,7 +750,7 @@ Future<bool?> _openLoginDialog() async {
       loginOptions.value = await UserModel.queryOidcLoginOptions();
       loginOptionsError.value = null;
     } catch (e) {
-      debugPrint("queryOidcLoginOptions failed: $e");
+      debugPrint("queryOidcLoginOptions failed: ${e.runtimeType}");
       loginOptionsError.value = e;
     } finally {
       loginOptionsInProgress.value = false;
@@ -780,7 +781,7 @@ Future<bool?> _openLoginDialog() async {
         void Function([dynamic])? close) async {
       switch (resp.type) {
         case HttpType.kAuthResTypeToken:
-          if (resp.access_token != null) {
+          if (resp.access_token?.isNotEmpty ?? false) {
             if (storeIfAccessToken) {
               await bind.mainSetLocalOption(
                   key: 'access_token', value: resp.access_token!);
@@ -926,20 +927,25 @@ Future<bool?> _openLoginDialog() async {
                   cancelAuth: oidcAuth.cancelCurrent,
                   canStartAuth: oidcAuth.canStart,
                   cbLogin: (Map<String, dynamic> authBody) async {
-                    LoginResponse? resp;
+                    final LoginResponse resp;
                     try {
                       // access_token is already stored in the rust side.
                       resp =
                           gFFI.userModel.getLoginResponseFromAuthBody(authBody);
-                    } catch (e) {
-                      debugPrint(
-                          'Failed to parse oidc login body: "$authBody"');
+                    } catch (_) {
+                      // Never log an identity provider's response or bearer token.
+                      close(false);
+                      showToast(translate('Login failed'));
+                      return;
                     }
-                    close(true);
-
-                    if (resp != null) {
-                      handleLoginResponse(resp, false, null);
+                    if (resp.type == HttpType.kAuthResTypeEmailCheck) {
+                      await handleLoginResponse(resp, false, close);
+                      return;
                     }
+                    final ok = resp.type == HttpType.kAuthResTypeToken &&
+                        (resp.access_token?.isNotEmpty ?? false);
+                    close(ok);
+                    if (!ok) showToast(translate('Login failed'));
                   },
                 ),
               ],
@@ -1041,7 +1047,7 @@ Future<bool?> verificationCodeDialog(
 
         switch (resp.type) {
           case HttpType.kAuthResTypeToken:
-            if (resp.access_token != null) {
+            if (resp.access_token?.isNotEmpty ?? false) {
               await bind.mainSetLocalOption(
                   key: 'access_token', value: resp.access_token!);
               close(true);

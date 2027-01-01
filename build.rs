@@ -99,7 +99,18 @@ fn install_android_deps() {
     println!("cargo:rustc-link-lib=OpenSLES");
 }
 
+mod server_policy;
+
 fn main() {
+    println!("cargo:rerun-if-changed=server_policy.rs");
+    for name in ["MYDESK_SERVER", "MYDESK_SERVER_KEY", "MYDESK_REQUIRE_PRIVATE"] {
+        println!("cargo:rerun-if-env-changed={name}");
+    }
+    server_policy::validate(
+        &std::env::var("MYDESK_SERVER").unwrap_or_default(),
+        &std::env::var("MYDESK_SERVER_KEY").unwrap_or_default(),
+        &std::env::var("MYDESK_REQUIRE_PRIVATE").unwrap_or_default(),
+    ).expect("Invalid MyDesk server configuration");
     hbb_common::gen_version();
     install_android_deps();
     #[cfg(all(windows, feature = "inline"))]

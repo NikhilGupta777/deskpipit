@@ -1100,7 +1100,7 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
                 leading: Icon(Icons.perm_identity)),
             if (url.isNotEmpty)
               SettingsTile(
-                title: const Text('How MyDesk protects you'),
+                title: const Text('How DeskPipit protects you'),
                 onPressed: (context) =>
                     launchUrlString('$url/blob/HEAD/docs/SECURITY-DESIGN.md'),
                 leading: Icon(Icons.privacy_tip),

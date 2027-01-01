@@ -59,6 +59,33 @@ Widget host({bool ready = true, List<ApprovedPhone> phones = const [], int until
 const phone = ApprovedPhone('Pixel 9', '9F2C-11A0-4BD7-E583');
 
 void main() {
+  test('approval verification rejects invalid data and impossible windows', () {
+    final now = DateTime.fromMillisecondsSinceEpoch(1000);
+    expect(const ApprovedPhoneList([], 301001).secondsLeft(now), 0);
+    expect(const ApprovedPhoneList([], 301000).secondsLeft(now), 300);
+    expect(const ApprovedPhoneList([], 1001).secondsLeft(now), 1);
+    expect(const ApprovedPhoneList([], 1000).secondsLeft(now), 0);
+    expect(() => ApprovedPhoneList.parse('{}', strict: true), throwsFormatException);
+    expect(() => ApprovedPhoneList.parse('broken', strict: true), throwsFormatException);
+  });
+
+  testWidgets('public login appears only when needed and opens once', (t) async {
+    var taps = 0;
+    Widget page(bool show) => app(ComputersView(
+          computers: const [],
+          onAction: (_, __) {},
+          onAdd: () {},
+          showPublicLogin: show,
+          onLogin: () => taps++,
+        ));
+    await t.pumpWidget(page(true));
+    await t.tap(find.text('Sign in to RustDesk'));
+    expect(taps, 1);
+    await t.pumpWidget(page(false));
+    expect(find.text('Sign in to RustDesk'), findsNothing);
+    await t.pumpAndSettle();
+  });
+
   setUpAll(() async {
     Future<void> font(String family, List<String> files) async {
       final loader = FontLoader(family);
@@ -170,41 +197,41 @@ void main() {
       taps = 0;
       await t.pumpWidget(lock());
       await t.pumpAndSettle();
-      expect(find.text('MyDesk is locked'), findsOneWidget);
+      expect(find.text('DeskPipit is locked'), findsOneWidget);
       await t.tap(find.text('Secret'), warnIfMissed: false);
       expect(taps, 0);
       await t.pumpWidget(const SizedBox());
       await t.pumpWidget(lock(ask: () async => throw Exception('no hardware')));
       await t.pumpAndSettle();
-      expect(find.text('MyDesk is locked'), findsOneWidget);
+      expect(find.text('DeskPipit is locked'), findsOneWidget);
     });
 
     testWidgets('opens, survives a short absence, closes after a long one', (t) async {
       answer = true;
       await t.pumpWidget(lock());
       await t.pumpAndSettle();
-      expect(find.text('MyDesk is locked'), findsNothing);
+      expect(find.text('DeskPipit is locked'), findsNothing);
       answer = false;
       go(t, leave);
       now = now.add(const Duration(seconds: 5));
       go(t, back);
       await t.pumpAndSettle();
-      expect(find.text('MyDesk is locked'), findsNothing);
+      expect(find.text('DeskPipit is locked'), findsNothing);
       go(t, leave);
       now = now.add(const Duration(minutes: 1));
       go(t, back);
       await t.pumpAndSettle();
-      expect(find.text('MyDesk is locked'), findsOneWidget);
+      expect(find.text('DeskPipit is locked'), findsOneWidget);
       answer = true;
       await t.tap(find.text('Unlock'));
       await t.pumpAndSettle();
-      expect(find.text('MyDesk is locked'), findsNothing);
+      expect(find.text('DeskPipit is locked'), findsNothing);
     });
 
     testWidgets('does not ask when switched off', (t) async {
       await t.pumpWidget(lock(on: false, ask: () async => fail('asked')));
       await t.pumpAndSettle();
-      expect(find.text('MyDesk is locked'), findsNothing);
+      expect(find.text('DeskPipit is locked'), findsNothing);
     });
   });
 

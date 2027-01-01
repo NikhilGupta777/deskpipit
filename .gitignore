@@ -62,3 +62,12 @@ flutter/web/
 .worktrees/
 flutter/*.sh
 libs/portable/app_metadata.toml
+/server/data/
+/server/.env
+*.jks
+*.keystore
+/flutter/android/key.properties
+/docs/media/guide-*.html
+/policy-tests
+/docs/media/pairing.mp4
+/docs/media/short.mp4

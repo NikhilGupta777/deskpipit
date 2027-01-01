@@ -31,11 +31,15 @@ class ComputersView extends StatelessWidget {
       required this.computers,
       required this.onAction,
       required this.onAdd,
+      this.showPublicLogin = false,
+      this.onLogin,
       this.onRefresh})
       : super(key: key);
   final List<Computer> computers;
   final void Function(Computer, ComputerAction) onAction;
   final VoidCallback onAdd;
+  final bool showPublicLogin;
+  final VoidCallback? onLogin;
   final Future<void> Function()? onRefresh;
 
   @override
@@ -87,6 +91,20 @@ class ComputersView extends StatelessWidget {
               ),
             ]),
             const SizedBox(height: 16),
+            if (showPublicLogin) ...[
+              DkCard(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Sign in before pairing', style: c.text(20, FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  Text('RustDesk requires an account on its public test server. Use Google or GitHub, then return here. Keep your computer password for the connection prompt.',
+                      style: c.text(15, FontWeight.w400, c.muted)),
+                  const SizedBox(height: 12),
+                  DkButton('Sign in to RustDesk', onPressed: onLogin),
+                ],
+              )),
+              const SizedBox(height: 16),
+            ],
             AnimatedSwitcher(
               duration: dkTime(context, 260),
               child: main == null
@@ -135,7 +153,7 @@ class ComputersView extends StatelessWidget {
           Text('Add your first computer', style: c.text(20, FontWeight.w600)),
           const SizedBox(height: 14),
           for (final (i, text) in const [
-            'Install MyDesk on the computer and open it.',
+            'Install DeskPipit on the computer and open it.',
             'Set a password and Google Authenticator there.',
             'Press Approve a phone, then type the Computer ID here.',
           ].indexed)

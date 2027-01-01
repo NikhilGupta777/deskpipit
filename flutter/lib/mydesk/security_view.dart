@@ -40,7 +40,7 @@ class SecurityView extends StatelessWidget {
                   MergeSemantics(
                     child: DkRow(
                       title: 'App lock',
-                      note: 'Fingerprint or screen lock to open MyDesk',
+                      note: 'Fingerprint or screen lock to open DeskPipit',
                       trailing: Switch(
                         value: good,
                         activeColor: c.onGreen,
@@ -55,13 +55,13 @@ class SecurityView extends StatelessWidget {
                       trailing: _state(c, 'Always', true)),
                   DkRow(
                       title: 'Hidden from screenshots',
-                      note: 'Other apps cannot record or cover MyDesk',
+                      note: 'Android screenshot protection is enabled',
                       trailing: _state(c, 'Always', true)),
                   DkRow(
                     title: 'Private server',
                     note: privateServer
                         ? 'Your own server is used'
-                        : 'Using the RustDesk public server until yours is ready',
+                        : 'Public test server. Sign in under All settings → Account → Login.',
                     trailing: _state(
                         c, privateServer ? 'On' : 'Not yet', privateServer),
                     last: true,
@@ -108,7 +108,7 @@ class SecurityView extends StatelessWidget {
                         style: c.text(16, FontWeight.w500)),
                     children: [
                       Text(
-                          'Go to the computer and open MyDesk. Press Remove beside this phone, or Block all. It is disconnected at once and can never sign in again. Then change the password there.',
+                          'Go to the computer and open DeskPipit. Press Remove beside this phone, or Block all. Check that the session ends. Keep pairing closed. Then change the password there.',
                           style: c.text(15, FontWeight.w400, c.muted)),
                     ],
                   ),
@@ -144,16 +144,16 @@ class SecurityView extends StatelessWidget {
     final (title, note) = good
         ? (
             'This phone is locked down',
-            'MyDesk opens only with your fingerprint or screen lock.'
+            'DeskPipit opens only with your fingerprint or screen lock.'
           )
         : lockAvailable
             ? (
                 'App lock is off',
-                'Anyone holding this unlocked phone can open MyDesk.'
+                'Anyone holding this unlocked phone can open DeskPipit.'
               )
             : (
                 'Set a screen lock',
-                'Add a PIN or fingerprint in Android settings to protect MyDesk.'
+                'Add a PIN or fingerprint in Android settings to protect DeskPipit.'
               );
     return AnimatedContainer(
       duration: dkTime(context, 300),

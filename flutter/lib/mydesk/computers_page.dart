@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../common.dart';
+import '../common/widgets/login.dart';
 import '../mobile/pages/home_page.dart';
 import '../models/peer_model.dart';
 import '../models/platform_model.dart';
@@ -10,6 +11,7 @@ import '../models/state_model.dart';
 import 'add_computer.dart';
 import 'computers_view.dart';
 import 'style.dart';
+import 'phone_lock.dart';
 
 class ComputersPage extends StatefulWidget implements PageShape {
   ComputersPage({Key? key}) : super(key: key);
@@ -26,14 +28,58 @@ class ComputersPage extends StatefulWidget implements PageShape {
 
 class _ComputersPageState extends State<ComputersPage> {
   Timer? _timer;
+  bool _public = false;
+  bool _signedIn = false;
+  bool _checking = false;
+
+  Future<void> _refreshAccount() async {
+    final public = await bind.mainIsUsingPublicServer();
+    if (!mounted) return;
+    final signedIn = bind.mainGetLocalOption(key: 'access_token').isNotEmpty;
+    if (_public == public && _signedIn == signedIn) return;
+    setState(() {
+      _public = public;
+      _signedIn = signedIn;
+    });
+  }
+
+  Future<bool> _ready() async {
+    if (_checking) return false;
+    _checking = true;
+    try {
+      if (!await PhoneLock.isAvailable()) {
+        showToast('Set an Android screen lock before connecting.');
+        return false;
+      }
+      if (!mounted) return false;
+      await _refreshAccount();
+      if (!mounted) return false;
+      if (!_public || _signedIn) return true;
+      if (bind.isDisableAccount()) {
+        showToast('Public server login is disabled. Check your server settings.');
+        return false;
+      }
+      if (await loginDialog() != true) return false;
+      if (!mounted) return false;
+      await _refreshAccount();
+      return mounted && _public && _signedIn;
+    } finally {
+      _checking = false;
+    }
+  }
+
   Peers get _model => gFFI.recentPeersModel;
 
   @override
   void initState() {
     super.initState();
+    _refreshAccount();
     _model.addListener(_refresh);
     bind.mainLoadRecentPeers();
-    _timer = Timer.periodic(const Duration(seconds: 6), (_) => _askOnline());
+    _timer = Timer.periodic(const Duration(seconds: 6), (_) {
+      if (!_checking && stateGlobal.isInMainPage) _refreshAccount();
+      _askOnline();
+    });
   }
 
   @override
@@ -65,8 +111,12 @@ class _ComputersPageState extends State<ComputersPage> {
                     : (p.hostname.isNotEmpty ? p.hostname : 'Computer'),
                 online: p.online)
         ],
+        showPublicLogin: _public && !_signedIn,
+        onLogin: () async { await _ready(); },
         onAdd: _add,
         onRefresh: () async {
+          await _refreshAccount();
+          if (!mounted) return;
           bind.mainLoadRecentPeers();
           _askOnline();
           await Future.delayed(const Duration(milliseconds: 700));
@@ -75,6 +125,11 @@ class _ComputersPageState extends State<ComputersPage> {
       );
 
   Future<void> _act(Computer e, ComputerAction action) async {
+    if (action == ComputerAction.connect ||
+        action == ComputerAction.files ||
+        action == ComputerAction.terminal) {
+      if (!await _ready() || !mounted) return;
+    }
     switch (action) {
       case ComputerAction.connect:
         connect(context, e.id);
@@ -98,6 +153,7 @@ class _ComputersPageState extends State<ComputersPage> {
   }
 
   Future<void> _add() async {
+    if (!await _ready() || !mounted) return;
     final id = await askComputerId(context);
     if (id != null && mounted) connect(context, id);
   }

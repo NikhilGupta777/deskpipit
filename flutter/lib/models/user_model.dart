@@ -99,7 +99,7 @@ class UserModel {
       final user = UserPayload.fromJson(data);
       _parseAndUpdateUser(user);
     } catch (e) {
-      debugPrint('Failed to refreshCurrentUser: $e');
+      debugPrint('Failed to refreshCurrentUser (${e.runtimeType})');
       // Surface failures in the address book / group tabs, which offer a
       // retry. Anything not flagged above -- transport errors, non-JSON or
       // unexpected-schema bodies (e.g. a filter's block page) -- keeps the
@@ -121,7 +121,7 @@ class UserModel {
     try {
       return json.decode(userInfo);
     } catch (e) {
-      debugPrint('Failed to get local user info "$userInfo": $e');
+      debugPrint('Failed to read local user info (${e.runtimeType})');
     }
     return null;
   }
@@ -182,7 +182,7 @@ class UserModel {
               headers: authHeaders)
           .timeout(Duration(seconds: 2));
     } catch (e) {
-      debugPrint("request /api/logout failed: err=$e");
+      debugPrint("request /api/logout failed: ${e.runtimeType}");
     } finally {
       await reset(resetOther: true);
       gFFI.dialogManager.dismissByTag(tag);
@@ -199,7 +199,7 @@ class UserModel {
     try {
       body = jsonDecode(decode_http_response(resp));
     } catch (e) {
-      debugPrint("login: jsonDecode resp body failed: ${e.toString()}");
+      debugPrint("Login response could not be decoded.");
       if (resp.statusCode != 200) {
         BotToast.showText(
             contentColor: Colors.red, text: 'HTTP ${resp.statusCode}');
@@ -221,12 +221,12 @@ class UserModel {
     try {
       loginResponse = LoginResponse.fromJson(body);
     } catch (e) {
-      debugPrint("login: jsonDecode LoginResponse failed: ${e.toString()}");
+      debugPrint("Login response could not be decoded.");
       rethrow;
     }
 
     final isLogInDone = loginResponse.type == HttpType.kAuthResTypeToken &&
-        loginResponse.access_token != null;
+        (loginResponse.access_token?.isNotEmpty ?? false);
     if (isLogInDone && loginResponse.user != null) {
       _parseAndUpdateUser(loginResponse.user!);
     }
@@ -240,7 +240,9 @@ class UserModel {
   static Future<List<dynamic>> queryOidcLoginOptions() async {
     final url = await bind.mainGetApiServer();
     if (url.trim().isEmpty) return [];
-    final resp = await http.get(Uri.parse('$url/api/login-options'));
+    final resp = await http
+        .get(Uri.parse('$url/api/login-options'))
+        .timeout(const Duration(seconds: 15));
     const successStatusCodeStart = 200;
     const successStatusCodeEnd = 300;
     if (resp.statusCode < successStatusCodeStart ||

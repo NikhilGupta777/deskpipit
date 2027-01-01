@@ -111,12 +111,12 @@ class HostView extends StatelessWidget {
           child: Column(children: [
             if (!installed)
               DkRow(
-                  title: 'Install MyDesk',
+                  title: 'Install DeskPipit',
                   note: 'Phones can connect only after it is installed',
                   trailing: DkButton('Install', onPressed: onInstall)),
             if (installed && stopped)
               DkRow(
-                  title: 'MyDesk is stopped',
+                  title: 'DeskPipit is stopped',
                   note: 'No phone can connect',
                   trailing: DkButton('Start', onPressed: onStart)),
             DkRow(
@@ -159,6 +159,9 @@ class HostView extends StatelessWidget {
           ]),
         ),
         const SizedBox(height: 12),
+        if (list.phones.length >= 5)
+          Text('Remove a phone before adding another.',
+              style: c.text(15, FontWeight.w500, c.warnInk)),
         if (left > 0)
           Container(
             padding: const EdgeInsets.all(16),
@@ -172,7 +175,8 @@ class HostView extends StatelessWidget {
           Row(children: [
             Expanded(
                 child: DkButton('Approve a phone',
-                    height: 48, onPressed: ready ? onPair : null)),
+                    height: 48,
+                    onPressed: ready && list.phones.length < 5 ? onPair : null)),
             if (list.phones.isNotEmpty) ...[
               const SizedBox(width: 10),
               DkButton('Block all',

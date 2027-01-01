@@ -1,62 +1,73 @@
-<p align="center"><img src="docs/images/icon.svg" width="96" alt=""></p>
-<h1 align="center">MyDesk</h1>
-<p align="center"><b>English</b> · <a href="README.hi.md">हिन्दी</a></p>
-<p align="center">Control your own Windows computers from your own Android phones, and from nothing else.</p>
+<p align="center"><img src="docs/images/pipit.svg" width="78" alt="DeskPipit"></p>
 
-| | | | |
-|:-:|:-:|:-:|:-:|
-| ![Computers list on the phone](docs/images/phone-computers.png) | ![Typing the 6-digit code](docs/images/phone-code.png) | ![Security page on the phone](docs/images/phone-security.png) | ![Session bar on the phone](docs/images/phone-session.png) |
+<h1 align="center">DeskPipit • Android to Windows remote desktop</h1>
 
-MyDesk is a changed version of [RustDesk](https://github.com/rustdesk/rustdesk) 1.5.5. RustDesk does the hard work of
-sending the screen, sound, keyboard and files. MyDesk adds a strict lock around the sign-in and its own screens.
-It is an independent project, not made or endorsed by the RustDesk team.
+<p align="center">Pair a phone at your computer. Control your own Windows desktop from Android.</p>
+<p align="center"><a href="https://nikhilgupta777.github.io/deskpipit/">Project site</a> · <a href="https://nikhilgupta777.github.io/deskpipit/watch/">Watch the guide</a> · <a href="docs/GUIDE.md">Setup</a> · <a href="README.hi.md">हिन्दी</a> · <a href="docs/SERVER.md">Self-hosting</a> · <a href="SECURITY.md">Security</a></p>
 
-## What is different from RustDesk
+[![DeskPipit illustrated pairing walkthrough. Play the 40-second video](docs/media/deskpipit-pairing.png)](https://nikhilgupta777.github.io/deskpipit/watch/)
 
-- **Only approved phones.** Each phone proves itself with its own private key. A stranger with the right password is still refused.
-- **Google Authenticator is required.** Each code works once.
-- **Five wrong tries lock that phone out** for 15 minutes, whatever network it uses.
-- **One direction.** The computer can only be controlled; the phone can only control.
-- **Nothing hidden.** The computer lists every sign-in and refusal, and always shows a connected phone.
-- **App lock** with fingerprint or screen lock. The app stays out of screenshots.
+[Widescreen MP4](docs/media/deskpipit-pairing.mp4) · [Vertical MP4](docs/media/deskpipit-short.mp4) · [Text instructions](docs/GUIDE.md)
 
-The rules, and what they cannot protect against, are in [docs/SECURITY-DESIGN.md](docs/SECURITY-DESIGN.md).
+DeskPipit is an independent, open-source fork of [RustDesk](https://github.com/rustdesk/rustdesk) 1.5.5. Its Windows host accepts connections from enrolled phones. The Android controller uses Flutter and the connection logic uses Rust. The RustDesk team does not maintain or endorse this fork.
 
-## Status: early
+> [!IMPORTANT]
+> **Early source preview.** The revised clients still need complete builds and supervised device tests. This repository has no verified installer release. Keep local access to your PC and use only devices you own or have permission to manage.
 
-The core and the screens pass automatic tests. The Windows installer has not been confirmed on a real Windows computer,
-and no independent expert has audited the code. Do not depend on it yet as your only way into a computer.
+**Upgrading from MyDesk?** DeskPipit is the new public name. Existing Windows service names, Android package IDs, Authenticator entries, build variables and some preview images retain the earlier name for compatibility. No upgrade or data migration has been verified.
 
-## Use it
+## Pair a phone
 
-1. **Computer:** open `MyDesk-windows-setup.exe`, press Install, set a password, then set up Google Authenticator.
-2. **Phone:** install `MyDesk-android.apk` (64-bit ARM phones) and unlock it.
-3. **Connect:** press **Approve a phone** on the computer. Within 5 minutes, press **+** on the phone and type the Computer ID, the password and the code.
-4. **Check:** both must show the same phone code. If they differ, press Remove.
+1. **Windows** · Use a trusted test build. Install it, choose a unique password and set up Google Authenticator.
+2. **Android** · Use an ARM64 phone with a screen lock. For [RustDesk public testing](https://github.com/rustdesk/rustdesk/wiki/Login-required-for-public-server), sign in under **Security → All settings → Account → Login** before opening enrollment. The private OSS configuration uses your own server.
+3. **Pair** · On Windows select **Approve a phone**. Within five minutes, tap **+** on Android, enter the Computer ID, then supply the PC password and a fresh authenticator code.
+4. **Verify immediately** · Compare **This phone’s code** with the full code under **Approved phones**. Enrollment happens before comparison. If they differ, disconnect the PC from the network, block all phones and reset credentials.
 
-Every step, and what to do when something fails, is in the [guide](docs/GUIDE.md).
+**“The connection is not allowed” on the public server?** Check the account on the controlling phone first. Public account login, the computer password and the authenticator code are three different steps. [Troubleshooting](docs/GUIDE.md)
 
-Until you run your own server, both apps meet through RustDesk's public server. It sees IDs and internet addresses, not
-your screen, password or files. [docs/SERVER.md](docs/SERVER.md) explains how to run your own.
+## Screenshots
 
-## Build it
+These are interface previews with example data. They illustrate the workflow and may differ from current source.
 
-See [docs/BUILD.md](docs/BUILD.md). Clone with the submodule:
+| Windows setup | Five-minute approval | Android computers |
+| --- | --- | --- |
+| ![Windows setup and password checklist](docs/images/windows-setup.png) | ![Windows phone approval timer](docs/images/windows-pairing.png) | ![Android computer list](docs/images/phone-computers.png) |
+| **Authenticator** | **Phone security** | **Session controls** |
+| ![Six-digit sign-in dialog](docs/images/phone-code.png) | ![App lock and phone verification code](docs/images/phone-security.png) | ![Touch, keyboard and disconnect controls](docs/images/phone-session.png) |
 
+## Choose a server
+
+| Mode | Intended use | Requirements |
+| --- | --- | --- |
+| RustDesk public server | Supervised demos | Controller account and public-server availability |
+| Self-hosted RustDesk OSS | Private testing | Own ID server and relay, matching address and public key in both builds |
+| Cloudflare One private route | Optional network isolation | Self-hosted server, private tunnel, enrolled devices and access policies |
+
+[Deployment guide](docs/SERVER.md) · [Security model and limitations](docs/SECURITY-DESIGN.md) · [Build instructions](docs/BUILD.md)
+
+## Start contributing
+
+```sh
+git clone --recurse-submodules https://github.com/NikhilGupta777/deskpipit.git
+cd deskpipit
+rustc --edition 2021 --test server_policy.rs -o policy-tests
+./policy-tests
 ```
-git clone --recurse-submodules ADDRESS-OF-THIS-REPOSITORY
-```
 
-## Help
+The standalone checks cover build configuration. The full Rust and Flutter tests require [native dependencies and bridge generation](docs/BUILD.md). GitHub source ZIPs omit submodule contents.
 
-- Found a bug or want something? Open an issue.
-- Found a way past the lock? Please report it privately: [SECURITY.md](SECURITY.md).
-- Want to change the code? [CONTRIBUTING.md](CONTRIBUTING.md).
+| Area | Entry point |
+| --- | --- |
+| Device approval and code reuse | [Device lock](src/device_lock.rs) |
+| Session authorization | [Connection handler](src/server/connection.rs) |
+| Android UI | [DeskPipit screens](flutter/lib/mydesk) |
+| Windows UI | [Sciter](src/ui/host.tis) and [Flutter](flutter/lib/mydesk/host_page.dart) |
+| Operations | [Private server template](server) |
 
-Use MyDesk only on computers that are yours or whose owner agreed.
+Read the [developer handoff](docs/HANDOFF.md) and [contributing guide](CONTRIBUTING.md). [Report a bug](https://github.com/NikhilGupta777/deskpipit/issues/new/choose) without IDs, passwords or codes. [Report vulnerabilities privately](https://github.com/NikhilGupta777/deskpipit/security/advisories/new).
 
-## Licence
+## License and credits
 
-[GNU Affero General Public License v3](LICENCE), the same as RustDesk. You may use, change and share it, also for money.
-If you give the program to others, or let them use a changed version over a network, you must offer them its source under
-the same licence. Credits are in [NOTICE.txt](NOTICE.txt).
+[GNU AGPL v3](LICENCE) · [Notices and third-party components](NOTICE.txt) · [Changelog](CHANGELOG.md)
+
+The Windows Sciter build loads a separately licensed proprietary runtime. The Flutter interface is a separate build path. See the notices before redistribution.

@@ -11,10 +11,11 @@ class PhoneLock {
 
   static bool get wanted => bind.mainGetLocalOption(key: _option) != 'N';
 
-  static Future<bool> isOn() async => wanted && await isAvailable();
+  // Missing screen security must never silently disable an enabled app lock.
+  static Future<bool> isOn() async => wanted;
 
   static Future<bool> ask() async =>
-      await gFFI.invokeMethod('mydesk_unlock') == true;
+      await isAvailable() && await gFFI.invokeMethod('mydesk_unlock') == true;
 
   /// Turning the lock off needs the same proof as opening it.
   static Future<bool> set(bool on) async {

@@ -139,20 +139,20 @@ class Problem {
     if (has('not approved')) {
       return const Problem(
           'This phone is not approved yet',
-          'On the computer, open MyDesk and press Approve a phone. Then try again here within 5 minutes.',
+          'On the computer, open DeskPipit and press Approve a phone. Then try again here within 5 minutes.',
           Icons.phonelink_lock);
     }
     if (has('too many wrong') || has('please try')) {
       return const Problem(
           'Locked for 15 minutes',
-          'There were too many wrong passwords or codes. If that was not you, open MyDesk on the computer and press Remove beside this phone.',
+          'There were too many wrong passwords or codes. If that was not you, open DeskPipit on the computer and press Remove beside this phone.',
           Icons.lock_clock,
           retry: false);
     }
     if (has('google authenticator')) {
       return const Problem(
           'The computer is not set up yet',
-          'On the computer, open MyDesk and turn on Google Authenticator. Phones can connect after that.',
+          'On the computer, open DeskPipit and turn on Google Authenticator. Phones can connect after that.',
           Icons.pin_outlined);
     }
     if (has('verified as secure') || has('key mismatch')) {
@@ -170,7 +170,7 @@ class Problem {
     if (has('id does not exist')) {
       return const Problem(
           'No computer has this ID',
-          'Compare it with the Computer ID that MyDesk shows on the computer.',
+          'Compare it with the Computer ID that DeskPipit shows on the computer.',
           Icons.search_off,
           retry: false);
     }
@@ -338,7 +338,7 @@ class _PasswordCardState extends State<PasswordCard> {
           const SizedBox(height: 22),
           Text('Computer password', style: c.text(20, FontWeight.w600)),
           const SizedBox(height: 4),
-          Text('The one you chose in MyDesk on the computer.',
+          Text('The one you chose in DeskPipit on the computer.',
               style: c.text(15, FontWeight.w400, c.muted)),
           const SizedBox(height: 20),
           TextField(
@@ -407,7 +407,7 @@ class CodeCard extends StatelessWidget {
           const SizedBox(height: 22),
           Text('Google Authenticator code', style: c.text(20, FontWeight.w600)),
           const SizedBox(height: 4),
-          Text('Open Google Authenticator and type the 6 digits for MyDesk.',
+          Text('Open Google Authenticator and type the 6 digits for the MyDesk entry.',
               style: c.text(15, FontWeight.w400, c.muted)),
           const SizedBox(height: 16),
           CodeCells(controller: controller, onDone: onDone, wrong: wrong),

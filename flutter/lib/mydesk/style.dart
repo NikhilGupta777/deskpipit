@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'motion.dart';
 
-/// Colours and parts shared by every MyDesk screen.
+/// Colours and parts shared by every DeskPipit screen.
 class Dk {
   final Color ground,
       card,

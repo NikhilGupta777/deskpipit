@@ -28,7 +28,7 @@ class ComputerIdFormatter extends TextInputFormatter {
 String? computerIdError(String id) {
   if (RegExp(r'^\d{6,16}$').hasMatch(id) ||
       RegExp(r'^[A-Za-z][A-Za-z0-9_-]{5,15}$').hasMatch(id)) return null;
-  return 'An ID has at least 6 characters. Copy it from MyDesk on the computer.';
+  return 'An ID has at least 6 characters. Copy it from DeskPipit on the computer.';
 }
 
 Future<String?> askComputerId(BuildContext context) =>
@@ -95,7 +95,7 @@ class _AddComputerSheetState extends State<AddComputerSheet> {
                 Text('Add a computer', style: c.text(22, FontWeight.w600)),
                 const SizedBox(height: 4),
                 Text(
-                    'On the computer, open MyDesk and press Approve a phone. Then type its Computer ID.',
+                    'On the computer, open DeskPipit and press Approve a phone. Then type its Computer ID.',
                     style: c.text(15, FontWeight.w400, c.muted)),
                 const SizedBox(height: 18),
                 TextField(

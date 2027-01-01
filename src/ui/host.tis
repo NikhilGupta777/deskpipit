@@ -88,7 +88,7 @@ function row(name, note, side, last = false, step = []) {
 // Setup is one numbered list with a single green button: the next thing to do.
 function setup(i) {
     var steps = [
-        [i.installed && !i.stopped, i.stopped && i.installed ? "Start MyDesk" : "Install MyDesk",
+        [i.installed && !i.stopped, i.stopped && i.installed ? "Start DeskPipit" : "Install DeskPipit",
             "Phones can connect only after this", i.stopped && i.installed ? "Start" : "Install", i.stopped && i.installed ? "start" : "install"],
         [i.password, "Set a password", "A long one that you use nowhere else", "Set", "password"],
         [i.code, "Google Authenticator", "A 6-digit code at every sign-in", "Set up", "code"]
@@ -121,6 +121,8 @@ function home() {
         </div>
         {i.live ? <div .live>{lamp(true)}<div .words>{i.live == 1 ? "A phone is using this PC now" : i.live + " phones are using this PC now"}</div></div> : []}
         {ready ? [] : <div .card>{setup(i)}</div>}
+        {ready && !i.phones.length && handler.using_public_server()
+            ? <div .tip>First sign in on Android under Security, All settings, Account, Login. Then approve your phone here.</div> : []}
         {ready || i.phones.length ? <div .head>Approved phones</div> : []}
         {ready || i.phones.length ? <div .card>{phones}</div> : []}
         {i.left > 0
@@ -139,9 +141,9 @@ function home() {
             {row("What phones may do", "Files, sound, terminal and more", <button .b .soft #allow>Change</button>, !ready)}
             {ready ? row("Password", "Set", <button .b .soft #password>Change</button>) : []}
             {ready ? row("Google Authenticator", "On. Set it up again if you lose that phone", <button .b .soft #code>Reset</button>, true) : []}
-        </div> : <div .tip>After these steps, press Approve a phone and connect from MyDesk on your phone.</div>}
+        </div> : <div .tip>After these steps, press Approve a phone and connect from DeskPipit on your phone.</div>}
         <div .error>{error}</div>
-        <div .about>{handler.source_url() ? <a #source href="#">MyDesk</a> : "MyDesk"} is open source under AGPL-3.0, with no warranty. Based on RustDesk.</div>
+        <div .about>{handler.source_url() ? <a #source href="#">DeskPipit</a> : "DeskPipit"} is open source under AGPL-3.0, with no warranty. Based on RustDesk.</div>
     </div>;
 }
 
@@ -248,6 +250,10 @@ function fail(message) { error = message; $(.error).text = message; }
 
 function admin(args) {
     // Windows asks the person at this computer; without a yes nothing changes.
+    if (args == "--pair-phone" && info.phones.length >= 5) {
+        fail("Five phones are already approved. Remove one first.");
+        return false;
+    }
     var ok = handler.phone_admin(args);
     go("home", ok ? "" : "Administrator permission was not given, so nothing changed.");
     return ok;
@@ -261,7 +267,7 @@ function guarded(isSet, to) {
 function openPassword() { go("password"); $(#p0).state.focus = true; }
 function openCode() {
     var made = handler.generate2fa();
-    if (!made) return go("home", "MyDesk is still starting. Try again in a moment.");
+    if (!made) return go("home", "DeskPipit is still starting. Try again in a moment.");
     qr = handler.generate_2fa_img_src(made);
     go("code");
     $(#digits).state.focus = true;
@@ -274,7 +280,14 @@ event click $(#code) { guarded(info.code, "code"); }
 event click $(#allow) { go("rights"); $(button.right).state.focus = true; }
 event click $(#source) { handler.open_url(handler.source_url()); return true; }
 event click $(#activity) { go("activity"); $(button.back).state.focus = true; }
-event click $(#pair) { admin("--pair-phone"); }
+event click $(#pair) {
+    if (admin("--pair-phone")) self.timer(3s, function() {
+        read();
+        if (!info.left && page == "home" && !info.phones.length)
+            fail("Pairing did not open. Open the installed host (MyDesk) from the Start menu and try again.");
+        return false;
+    });
+}
 event click $(#block) { admin("--block-all-phones"); }
 event click $(button.remove) (evt, me) { admin("--remove-phone " + me.attributes["code"]); }
 event click $(button.back) { go("home"); }

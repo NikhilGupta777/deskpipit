@@ -265,7 +265,7 @@ class MainActivity : FlutterActivity() {
             WindowManager.LayoutParams.FLAG_SECURE,
             WindowManager.LayoutParams.FLAG_SECURE
         )
-        // Other apps cannot draw over MyDesk to trick a tap, here or in dispatchTouchEvent.
+        // Other apps cannot draw over DeskPipit to trick a tap, here or in dispatchTouchEvent.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window.setHideOverlayWindows(true)
         if (_rdClipboardManager == null) {
             _rdClipboardManager = RdClipboardManager(getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
@@ -318,7 +318,7 @@ class MainActivity : FlutterActivity() {
                     val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
                     @Suppress("DEPRECATION")
                     val intent = if (pendingUnlock != null) null else
-                        keyguard.createConfirmDeviceCredentialIntent("MyDesk", null)
+                        keyguard.createConfirmDeviceCredentialIntent("DeskPipit", null)
                     if (intent == null) {
                         result.success(false)
                     } else {
