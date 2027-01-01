@@ -46,7 +46,7 @@ jobs:
         run: |
           echo "::error::Use a private repository on its default branch for packaging. Public runs are test-only."
           exit 1
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - name: Validate server settings before native builds
@@ -94,18 +94,18 @@ jobs:
     steps:
     - name: Export GitHub Actions cache environment variables
       if: ${{ !inputs.upload-artifact }}
-      uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
       with:
         script: |
           core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
           core.exportVariable('ACTIONS_RUNTIME_TOKEN', process.env.ACTIONS_RUNTIME_TOKEN || '');
     - name: Checkout source code
-      uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
         persist-credentials: false
         submodules: recursive
     - name: Restore bridge files
-      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
         name: bridge-artifact
         path: ./
@@ -122,7 +122,7 @@ jobs:
         fi
     - name: Install flutter
       id: flutter
-      uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225
+      uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
       with:
         channel: stable
         flutter-version: ${{ matrix.job.arch == 'aarch64' && env.FLUTTER_WINDOWS_ARM_VERSION || env.FLUTTER_VERSION }}
@@ -154,13 +154,13 @@ jobs:
       working-directory: flutter
       run: flutter pub get --enforce-lockfile
     - name: Install Rust toolchain
-      uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
+      uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
       with:
         toolchain: ${{ env.RUST_VERSION }}
         targets: ${{ matrix.job.target }}
         components: rustfmt
     - name: Setup vcpkg with Github Actions binary cache
-      uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2
+      uses: lukka/run-vcpkg@c44e6faf1a63061f4191a7cca2814d3873963165
       with:
         vcpkgDirectory: C:\vcpkg
         vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
@@ -275,7 +275,7 @@ jobs:
           ls -l ./libs/portable/Runner.res;
         fi
     - name: Download RustDeskTempTopMostWindow artifacts
-      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       if: ${{ inputs.upload-artifact }}
       with:
         name: ${{ matrix.job.arch == 'aarch64' && 'topmostwindow-artifacts-ARM64' || 'topmostwindow-artifacts-x64' }}
@@ -293,7 +293,7 @@ jobs:
         mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/DeskPipit-windows-setup.exe
     - name: Save Windows test build
       if: env.UPLOAD_ARTIFACT == 'true'
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         retention-days: 7
         name: DeskPipit-Windows-test
@@ -315,7 +315,7 @@ jobs:
           suffix: ''
     steps:
     - name: Free Disk Space (Ubuntu)
-      uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be
+      uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6
       with:
         tool-cache: false
         android: false
@@ -326,7 +326,7 @@ jobs:
         swap-storage: false
     - name: Export GitHub Actions cache environment variables
       if: ${{ !inputs.upload-artifact }}
-      uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3
       with:
         script: |
           core.exportVariable('ACTIONS_CACHE_URL', process.env.ACTIONS_CACHE_URL || '');
@@ -365,7 +365,7 @@ jobs:
              tree \
              wget
     - name: Checkout source code
-      uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       with:
         persist-credentials: false
         submodules: recursive
@@ -382,7 +382,7 @@ jobs:
           exit 1
         fi
     - name: Install flutter
-      uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+      uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
       with:
         channel: stable
         flutter-version: ${{ env.ANDROID_FLUTTER_VERSION }}
@@ -401,7 +401,7 @@ jobs:
         ndk-version: ${{ env.NDK_VERSION }}
         add-to-path: true
     - name: Setup vcpkg with Github Actions binary cache
-      uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2
+      uses: lukka/run-vcpkg@c44e6faf1a63061f4191a7cca2814d3873963165
       with:
         vcpkgDirectory: /opt/artifacts/vcpkg
         vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
@@ -447,12 +447,12 @@ jobs:
       with:
         name: ${{ matrix.job.target }}
     - name: Restore bridge files
-      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
         name: bridge-artifact
         path: ./
     - name: Install Rust toolchain
-      uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
+      uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31
       with:
         toolchain: ${{ env.RUST_VERSION }}
         components: rustfmt
@@ -494,7 +494,7 @@ jobs:
         flutter test test/mydesk_screens_test.dart
     - name: Upload Rustdesk library to Artifacts
       if: inputs.upload-artifact
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         retention-days: 1
         name: librustdesk.so.${{ matrix.job.target }}
@@ -552,7 +552,7 @@ jobs:
         mv ../rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.apk .
     - name: Stage APK for signing
       if: inputs.upload-artifact
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: android-staging
         path: signed-apk/*.apk
@@ -566,7 +566,7 @@ jobs:
     environment: android-signing
     steps:
     - name: Retrieve tested APK on a separate signing runner
-      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       with:
         name: android-staging
         path: signed-apk
@@ -592,7 +592,7 @@ jobs:
         "$tools/apksigner" verify --verbose --print-certs DeskPipit-android.apk
     - name: Save Android build
       if: env.UPLOAD_ARTIFACT == 'true'
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         retention-days: 7
         name: DeskPipit-Android
