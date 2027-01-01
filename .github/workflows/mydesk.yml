@@ -4,8 +4,8 @@ on:
     inputs:
       upload-artifact:
         type: boolean
-        default: true
-        description: Create the installers
+        default: false
+        description: Package private builds on the default branch of a private repository
 permissions:
   contents: read
 env:
@@ -33,15 +33,33 @@ env:
   PUBLISH_UPDATE_METADATA: 'false'
   SIGN_BASE_URL: '-2'
   MYDESK_SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
-  MYDESK_REQUIRE_PRIVATE: "1"
-  MYDESK_SERVER: ${{ vars.MYDESK_SERVER }}
-  MYDESK_SERVER_KEY: ${{ vars.MYDESK_SERVER_KEY }}
+  MYDESK_REQUIRE_PRIVATE: ${{ inputs.upload-artifact && '1' || '0' }}
+  MYDESK_SERVER: ${{ inputs.upload-artifact && vars.MYDESK_SERVER || '' }}
+  MYDESK_SERVER_KEY: ${{ inputs.upload-artifact && vars.MYDESK_SERVER_KEY || '' }}
 jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require a private default branch for installer artifacts
+        if: inputs.upload-artifact && (!github.event.repository.private || github.ref_type != 'branch' || github.ref_name != github.event.repository.default_branch)
+        run: |
+          echo "::error::Use a private repository on its default branch for packaging. Public runs are test-only."
+          exit 1
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: Validate server settings before native builds
+        run: |
+          rustc --edition 2021 .github/check_build.rs -o "$RUNNER_TEMP/desk-preflight"
+          "$RUNNER_TEMP/desk-preflight"
   generate-bridge:
+    needs: preflight
     uses: ./.github/workflows/bridge.yml
     with:
       use-cache: ${{ !inputs.upload-artifact }}
   build-RustDeskTempTopMostWindow:
+    needs: preflight
     uses: ./.github/workflows/third-party-RustDeskTempTopMostWindow.yml
     strategy:
       fail-fast: false
@@ -89,7 +107,7 @@ jobs:
     - name: Restore bridge files
       uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
       with:
-        name: ${{ matrix.job.arch == 'aarch64' && 'bridge-artifact-flutter-3.44' || 'bridge-artifact' }}
+        name: bridge-artifact
         path: ./
     - name: Install LLVM and Clang
       uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0
@@ -109,31 +127,6 @@ jobs:
         channel: stable
         flutter-version: ${{ matrix.job.arch == 'aarch64' && env.FLUTTER_WINDOWS_ARM_VERSION || env.FLUTTER_VERSION }}
         architecture: x64
-    - name: Force arm64 Dart SDK + engine
-      if: ${{ matrix.job.arch == 'aarch64' }}
-      run: |
-        $flutterRoot = "${{ steps.flutter.outputs['CACHE-PATH'] }}"
-        Write-Host "PROCESSOR_ARCHITECTURE=$env:PROCESSOR_ARCHITECTURE"
-        Write-Host "Flutter root: $flutterRoot"
-        Remove-Item -Force "$flutterRoot\bin\cache\engine-dart-sdk.stamp" -ErrorAction SilentlyContinue
-        & "$flutterRoot\bin\internal\update_dart_sdk.ps1"
-        # Confirm the Dart we ended up with is arm64 ("on windows_arm64"); fail loudly if not.
-        $dartVer = & "$flutterRoot\bin\dart.bat" --version 2>&1 | Out-String
-        Write-Host $dartVer
-        if ($dartVer -notmatch "windows_arm64") {
-          Write-Error "Expected an arm64 Dart SDK but got: $dartVer"
-          exit 1
-        }
-        & "$flutterRoot\bin\flutter.bat" precache --windows
-        # Fail fast if precache pulled the wrong-arch Windows engine: an arm64 Dart should
-        # fetch windows-arm64 engine artifacts. Bailing here saves the ~25min Rust build.
-        $engineDir = "$flutterRoot\bin\cache\artifacts\engine"
-        Write-Host "Engine artifacts present:"
-        Get-ChildItem $engineDir -Directory | Select-Object -ExpandProperty Name | Write-Host
-        if (-not (Test-Path "$engineDir\windows-arm64-release")) {
-          Write-Error "Expected windows-arm64-release engine artifacts but they are missing (wrong-arch SDK)."
-          exit 1
-        }
     - name: Replace engine with rustdesk custom flutter engine
       if: ${{ matrix.job.arch == 'x86_64' }}
       run: |
@@ -199,7 +192,7 @@ jobs:
         head -n 100 "${VCPKG_ROOT}/buildtrees/ffmpeg/build-${{ matrix.job.vcpkg-triplet }}-rel-out.log" || true
       shell: bash
     - name: Save vcpkg binary cache
-      if: ${{ !inputs.upload-artifact && github.ref == 'refs/heads/master' }}
+      if: ${{ !inputs.upload-artifact && github.ref_name == github.event.repository.default_branch }}
       uses: ./.github/actions/vcpkg-cache-save
       with:
         name: ${{ matrix.job.target }}
@@ -218,9 +211,10 @@ jobs:
         Invoke-WebRequest -Uri https://github.com/rustdesk-org/rdev/releases/download/usbmmidd_v2/usbmmidd_v2.zip -OutFile usbmmidd_v2.zip
         if ((Get-FileHash usbmmidd_v2.zip -Algorithm SHA256).Hash -ne '629b51e9944762bae73948171c65d09a79595cf4c771a82ebc003fbba5b24f51') { throw 'usbmmidd_v2.zip: SHA-256 mismatch' }
         Expand-Archive usbmmidd_v2.zip -DestinationPath .
-        Remove-Item -Path usbmmidd_v2\Win32 -Recurse
-        Remove-Item -Path "usbmmidd_v2\deviceinstaller64.exe", "usbmmidd_v2\deviceinstaller.exe", "usbmmidd_v2\usbmmidd.bat"
-        mv -Force .\usbmmidd_v2 ./rustdesk
+        $driverDir = New-Item -ItemType Directory -Path ./rustdesk/usbmmidd_v2
+        Get-ChildItem -LiteralPath ./usbmmidd_v2 |
+          Where-Object { $_.Name -notin @('Win32', 'deviceinstaller64.exe', 'deviceinstaller.exe', 'usbmmidd.bat') } |
+          Copy-Item -Destination $driverDir.FullName -Recurse
 
         # Download printer driver files and extract them to ./rustdesk
         try {
@@ -259,12 +253,12 @@ jobs:
             Write-Host "Ingore the printer driver error."
         }
     - name: Run the Rust tests
-      if: ${{ !inputs.upload-artifact && matrix.job.arch == 'x86_64' }}
+      if: matrix.job.arch == 'x86_64'
       shell: bash
       run: |
         # The build's own features, so the tests see the code that ships.
         FEATURES=$(python3 ./build.py --portable --flutter --skip-portable-pack --hwcodec ${{ matrix.job.build-args }} --print-features)
-        cargo test --locked --release --lib --features "$FEATURES"
+        cargo test --locked --release --lib --features "$FEATURES" -- --test-threads=1
         # Its Windows tests run nowhere else.
         cargo test --locked --release -p clipboard
     - name: find Runner.res
@@ -301,6 +295,7 @@ jobs:
       if: env.UPLOAD_ARTIFACT == 'true'
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
+        retention-days: 7
         name: DeskPipit-Windows-test
         path: ./SignOutput/DeskPipit-windows-setup.exe
         if-no-files-found: error
@@ -447,7 +442,7 @@ jobs:
         fi
       shell: bash
     - name: Save vcpkg binary cache
-      if: ${{ !inputs.upload-artifact && github.ref == 'refs/heads/master' }}
+      if: ${{ !inputs.upload-artifact && github.ref_name == github.event.repository.default_branch }}
       uses: ./.github/actions/vcpkg-cache-save
       with:
         name: ${{ matrix.job.target }}
@@ -498,8 +493,10 @@ jobs:
         cd flutter
         flutter test test/mydesk_screens_test.dart
     - name: Upload Rustdesk library to Artifacts
+      if: inputs.upload-artifact
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
+        retention-days: 1
         name: librustdesk.so.${{ matrix.job.target }}
         path: ./target/${{ matrix.job.target }}/release/liblibrustdesk.so
     - name: Build rustdesk
@@ -553,8 +550,27 @@ jobs:
         popd
         mkdir -p signed-apk; pushd signed-apk
         mv ../rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.apk .
+    - name: Stage APK for signing
+      if: inputs.upload-artifact
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      with:
+        name: android-staging
+        path: signed-apk/*.apk
+        if-no-files-found: error
+        retention-days: 1
+  sign-android:
+    if: inputs.upload-artifact && github.event.repository.private && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
+    needs: [build-rustdesk-android, build-for-windows-flutter]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: android-signing
+    steps:
+    - name: Retrieve tested APK on a separate signing runner
+      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+      with:
+        name: android-staging
+        path: signed-apk
     - name: Sign private APK
-      if: env.UPLOAD_ARTIFACT == 'true'
       shell: bash
       env:
         KEY_DATA: ${{ secrets.ANDROID_SIGNING_KEY }}
@@ -568,12 +584,17 @@ jobs:
         printf '%s' "$KEY_DATA" | base64 --decode > "$RUNNER_TEMP/mydesk.jks"
         unset KEY_DATA
         tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-        "$tools/apksigner" sign --ks "$RUNNER_TEMP/mydesk.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out DeskPipit-android.apk signed-apk/*.apk
+        shopt -s nullglob
+        apks=(signed-apk/*.apk)
+        [[ ${#apks[@]} == 1 ]] || { echo "::error::Expected exactly one APK"; exit 1; }
+        "$tools/apksigner" sign --ks "$RUNNER_TEMP/mydesk.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out DeskPipit-android.apk "${apks[0]}"
+        unset STORE_PASS KEY_PASS KEY_ALIAS
         "$tools/apksigner" verify --verbose --print-certs DeskPipit-android.apk
     - name: Save Android build
       if: env.UPLOAD_ARTIFACT == 'true'
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
+        retention-days: 7
         name: DeskPipit-Android
         path: DeskPipit-android.apk
         if-no-files-found: error

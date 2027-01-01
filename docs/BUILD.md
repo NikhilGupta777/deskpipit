@@ -39,11 +39,11 @@ it by itself. If you give out a changed version, its link must lead to the chang
 
 ## GitHub
 
-Actions, **Build DeskPipit installers**, Run workflow. This builds the Android app and the Flutter version of the Windows
-program and has not been run yet, so expect to fix something the first time.
+Run **Actions → Build DeskPipit installers → Run workflow**. Leave packaging unchecked for a public test build. This mode ignores repository server variables, does not sign APKs and does not upload installers. A build may still upload intermediate files for the jobs that use them. The complete workflow has not yet passed an end-to-end hosted run.
 
-The revised workflow requires both private-server variables from [SERVER.md](SERVER.md). It saves Actions artifacts without publishing a release. Windows builds are unsigned. To produce an Android artifact add the secrets `ANDROID_SIGNING_KEY` (the `.jks` file in base64), `ANDROID_ALIAS`,
-`ANDROID_KEY_STORE_PASSWORD` and `ANDROID_KEY_PASSWORD`.
+**Private packaging** requires a separate private repository on its default branch. Add the server variables from [SERVER.md](SERVER.md). Set up the **android-signing** environment with a trusted reviewer and the environment secrets `ANDROID_SIGNING_KEY` (base64 .jks), `ANDROID_ALIAS`, `ANDROID_KEY_STORE_PASSWORD` and `ANDROID_KEY_PASSWORD`. Only the signing job reads them. It uses a fresh runner after the native build jobs finish. Do not put private server settings or keys into the public repository. Verify the source URL is accessible to recipients before distributing a build.
+
+The workflow produces Actions artifacts. Windows builds are unsigned. See the [release checklist](../.github/RELEASE.md) before sharing anything.
 
 ## Commands on the computer, as administrator
 

@@ -1,8 +1,15 @@
-## What changes and why
+## What changed
 
-## How it was tested
+Describe the problem, user-visible result and related issue.
 
-Commands you ran, and the phone and Windows version if you tried it on real devices.
+## Verification
 
-- [ ] It touches the sign-in, and a test tries to break it
-- [ ] It changes a screen, and the screen test covers it
+List commands and outcomes. Include the platform, architecture and build mode. Identify checks that could not run and why.
+
+## Review checklist
+
+- [ ] I kept private endpoints, device IDs, credentials, keys and personal information out of the diff and attachments.
+- [ ] For sign-in or approval changes, I covered rejection and recovery with tests.
+- [ ] For UI changes, I checked small screens, large text, keyboard access and the affected languages.
+- [ ] For packaging changes, I explained upgrade behavior and rollback.
+- [ ] I marked any inapplicable items in the description.

@@ -3,7 +3,7 @@
 <h1 align="center">DeskPipit • Android to Windows remote desktop</h1>
 
 <p align="center">Pair a phone at your computer. Control your own Windows desktop from Android.</p>
-<p align="center"><a href="https://nikhilgupta777.github.io/deskpipit/">Project site</a> · <a href="https://nikhilgupta777.github.io/deskpipit/watch/">Watch the guide</a> · <a href="docs/GUIDE.md">Setup</a> · <a href="README.hi.md">हिन्दी</a> · <a href="docs/SERVER.md">Self-hosting</a> · <a href="SECURITY.md">Security</a></p>
+<p align="center"><a href="https://github.com/NikhilGupta777/deskpipit/releases">Source releases</a> · <a href="https://nikhilgupta777.github.io/deskpipit/">Project site</a> · <a href="https://nikhilgupta777.github.io/deskpipit/watch/">Watch the guide</a> · <a href="docs/GUIDE.md">Setup</a> · <a href="README.hi.md">हिन्दी</a> · <a href="docs/SERVER.md">Self-hosting</a> · <a href="SECURITY.md">Security</a></p>
 
 <p align="center"><a href="https://github.com/NikhilGupta777/deskpipit/actions/workflows/checks.yml"><img src="https://github.com/NikhilGupta777/deskpipit/actions/workflows/checks.yml/badge.svg" alt="Server policy and site checks"></a></p>
 
@@ -17,6 +17,17 @@ DeskPipit is an independent, open-source fork of [RustDesk](https://github.com/r
 > **Early source preview.** The revised clients still need complete builds and supervised device tests. This repository has no verified installer release. Keep local access to your PC and use only devices you own or have permission to manage.
 
 **Upgrading from MyDesk?** DeskPipit is the new public name. Existing Windows service names, Android package IDs, Authenticator entries, build variables and some preview images retain the earlier name for compatibility. No upgrade or data migration has been verified.
+
+## Get the source
+
+Choose the **DeskPipit source ZIP** under [Releases](https://github.com/NikhilGupta777/deskpipit/releases) for an offline code review. It includes the pinned common library source. GitHub’s automatic ZIP and tar archives omit the submodule. For development and all upstream tests, use the [recursive clone](#start-contributing).
+
+| I want to… | Start here |
+| --- | --- |
+| Check what works and what still needs testing | [Release gates](.github/RELEASE.md) · [Developer handoff](docs/HANDOFF.md) |
+| Build a Windows or Android client | [Build instructions](docs/BUILD.md) |
+| Review how phone approval works | [Security model](docs/SECURITY-DESIGN.md) |
+| Get help or suggest a change | [Issue forms](https://github.com/NikhilGupta777/deskpipit/issues/new/choose) |
 
 ## Pair a phone
 

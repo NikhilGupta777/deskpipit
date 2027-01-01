@@ -16,5 +16,10 @@ jobs:
           "$RUNNER_TEMP/desk-policy"
       - name: Validate private relay bindings without starting containers
         run: python3 server/prepare.py 10.77.14.9
+      - name: Validate repository structure, issue forms and build policy
+        run: |
+          python3 .github/check_repo.py
+          rustc --edition 2021 .github/check_build.rs -o "$RUNNER_TEMP/desk-preflight"
+          "$RUNNER_TEMP/desk-preflight"
       - name: Check site metadata and local assets
         run: python3 .github/check_site.py

@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased • DeskPipit
+## v0.1.0-preview.1 • DeskPipit source preview
+
+The tag identifies the DeskPipit source snapshot. The inherited RustDesk client version remains 1.5.5.
+
+- Separate Android signing from compilation, check the branch before packaging and enforce the workspace lockfile layout.
+- Add issue forms, repository checks, Dependabot updates and a source archive with the pinned common library.
 
 - Adopt the DeskPipit name for project pages, documentation and visible app labels. Preserve existing device and service identifiers.
 - Add public account guidance, safer sign-in error handling, Android screen lock checks and Windows approval feedback.

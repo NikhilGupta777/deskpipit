@@ -33,6 +33,6 @@ The code is in `src/device_lock.rs`. All sign-in paths pass `device_lock_gate` i
 - Someone holding an unlocked, approved phone still needs the password and the code. If both are saved on that phone, only the phone's lock protects them. Remove a lost phone from the list at once.
 - The phone's private key is a file inside the app's own storage, not in the Android Keystore. Someone who can root the phone can copy it, and then still needs the password and the code.
 - With the public RustDesk server, that server sees the ID and address of the computer and the phone, not the screen, password or files. A private server transfers that metadata to its operator. A network provider can still observe traffic metadata.
-- `cargo audit` still lists crypto-bigint (WebRTC, off), quick-xml (Windows notifications) and ringbuf (sound) in the shipped apps, with no fixed version that the parent libraries accept.
+- The root Cargo lockfile still contains dependencies flagged in the [GitHub Advisory Database](https://github.com/advisories). Review the [dependency notes](../SECURITY.md) and run a fresh audit before release. A lockfile includes build tools and dependencies for other targets. It cannot establish which paths run in a particular binary.
 - Lockout counters and recently used codes are held in process memory. Restarting the service resets this state.
 - Updates are manual, so security fixes from RustDesk must be merged and built.

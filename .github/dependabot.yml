@@ -1,0 +1,26 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    groups:
+      workflow-actions:
+        patterns: ["*"]
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    groups:
+      compatible-rust:
+        update-types: [minor, patch]
+  - package-ecosystem: pub
+    directory: /flutter
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    groups:
+      flutter-patches:
+        update-types: [patch]

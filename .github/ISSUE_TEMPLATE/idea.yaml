@@ -1,8 +1,24 @@
-name: Idea
-description: Something MyDesk should do
+name: Feature request
+description: Suggest an improvement to DeskPipit.
+title: "[Feature] "
 labels: [enhancement]
 body:
   - type: textarea
-    id: idea
-    attributes: { label: What would you like to do that you cannot do now }
-    validations: { required: true }
+    id: need
+    attributes:
+      label: What problem are you trying to solve?
+      description: Describe the task, the device and where you got stuck.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How would you like DeskPipit to work?
+      description: Describe what someone using the app should see or be able to do.
+    validations:
+      required: true
+  - type: textarea
+    id: limits
+    attributes:
+      label: Privacy, accessibility or compatibility considerations
+      description: Leave out credentials and details of private systems.
