@@ -1,0 +1,20 @@
+name: DeskPipit checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - name: Check private build configuration
+        run: |
+          rustc --edition 2021 --test server_policy.rs -o "$RUNNER_TEMP/desk-policy"
+          "$RUNNER_TEMP/desk-policy"
+      - name: Validate private relay bindings without starting containers
+        run: python3 server/prepare.py 10.77.14.9
+      - name: Check site metadata and local assets
+        run: python3 .github/check_site.py

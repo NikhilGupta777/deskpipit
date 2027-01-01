@@ -63,4 +63,4 @@ On the computer press **Remove** beside it, or **Block all**. Change the passwor
 
 ## Is someone else trying?
 
-**Recent activity** on the computer lists every sign-in and every refusal.
+The Sciter host shows up to 30 groups of recent sign-ins and refusals. Similar refusals can be combined.

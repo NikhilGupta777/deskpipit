@@ -1,1 +1,8 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security issue privately
+    url: https://github.com/NikhilGupta777/deskpipit/security/advisories/new
+    about: Use this for vulnerabilities or sensitive reports.
+  - name: Pairing and login help
+    url: https://github.com/NikhilGupta777/deskpipit/blob/main/docs/GUIDE.md
+    about: Check the Android sign-in steps before filing a connection issue.

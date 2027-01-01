@@ -5,6 +5,8 @@
 <p align="center">Pair a phone at your computer. Control your own Windows desktop from Android.</p>
 <p align="center"><a href="https://nikhilgupta777.github.io/deskpipit/">Project site</a> · <a href="https://nikhilgupta777.github.io/deskpipit/watch/">Watch the guide</a> · <a href="docs/GUIDE.md">Setup</a> · <a href="README.hi.md">हिन्दी</a> · <a href="docs/SERVER.md">Self-hosting</a> · <a href="SECURITY.md">Security</a></p>
 
+<p align="center"><a href="https://github.com/NikhilGupta777/deskpipit/actions/workflows/checks.yml"><img src="https://github.com/NikhilGupta777/deskpipit/actions/workflows/checks.yml/badge.svg" alt="Server policy and site checks"></a></p>
+
 [![DeskPipit illustrated pairing walkthrough. Play the 40-second video](docs/media/deskpipit-pairing.png)](https://nikhilgupta777.github.io/deskpipit/watch/)
 
 [Widescreen MP4](docs/media/deskpipit-pairing.mp4) · [Vertical MP4](docs/media/deskpipit-short.mp4) · [Text instructions](docs/GUIDE.md)
@@ -64,7 +66,7 @@ The standalone checks cover build configuration. The full Rust and Flutter tests
 | Windows UI | [Sciter](src/ui/host.tis) and [Flutter](flutter/lib/mydesk/host_page.dart) |
 | Operations | [Private server template](server) |
 
-Read the [developer handoff](docs/HANDOFF.md) and [contributing guide](CONTRIBUTING.md). [Report a bug](https://github.com/NikhilGupta777/deskpipit/issues/new/choose) without IDs, passwords or codes. [Report vulnerabilities privately](https://github.com/NikhilGupta777/deskpipit/security/advisories/new).
+Read the [community guidelines](CODE_OF_CONDUCT.md), [developer handoff](docs/HANDOFF.md) and [contributing guide](CONTRIBUTING.md). [Report a bug](https://github.com/NikhilGupta777/deskpipit/issues/new/choose) without IDs, passwords or codes. [Report vulnerabilities privately](https://github.com/NikhilGupta777/deskpipit/security/advisories/new).
 
 ## License and credits
 
