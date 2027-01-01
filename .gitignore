@@ -71,3 +71,7 @@ libs/portable/app_metadata.toml
 /policy-tests
 /docs/media/pairing.mp4
 /docs/media/short.mp4
+
+# Workspace members resolve from the root Cargo.lock. Keep standalone local caches untracked.
+/libs/portable/Cargo.lock
+/libs/virtual_display/Cargo.lock
